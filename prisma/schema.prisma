@@ -51,6 +51,7 @@ model User {
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   profile      FinancialProfile?
   transactions Transaction[]
+  budgets      Budget[]
 
   @@map("users")
 }
@@ -90,4 +91,19 @@ model Transaction {
   @@index([userId, occurredAt])
   @@index([userId, category])
   @@map("transactions")
+}
+
+/// Ngân sách hàng tháng do user tự đặt cho từng category (áp dụng cho mọi tháng).
+model Budget {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  category     Category
+  /// Hạn mức mỗi tháng (đồng), luôn > 0.
+  monthlyLimit BigInt   @map("monthly_limit")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@map("budgets")
 }

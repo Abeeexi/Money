@@ -21,6 +21,10 @@ class InMemoryStore extends TransactionStore {
     }
     return count;
   }
+
+  async findByUserInRange(): Promise<never[]> {
+    return [];
+  }
 }
 
 describe('TransactionIngestService', () => {
