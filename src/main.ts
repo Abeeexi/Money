@@ -9,6 +9,7 @@ async function bootstrap(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port);
   console.log(`Finance assistant đang chạy ở http://localhost:${port}/api`);
+  console.log(`Dashboard: http://localhost:${port}/`);
 }
 
 void bootstrap();

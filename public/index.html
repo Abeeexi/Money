@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sổ tiền tháng này</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Sổ tiền</span>
+    <form id="lookup" class="lookup" autocomplete="off">
+      <label class="field">
+        <span>Mã người dùng</span>
+        <input id="userId" name="userId" required spellcheck="false" placeholder="dán ID user vào đây">
+      </label>
+      <label class="field field-month">
+        <span>Tháng</span>
+        <input id="month" name="month" type="month" required>
+      </label>
+      <button type="submit">Xem báo cáo</button>
+    </form>
+  </header>
+
+  <main id="app" aria-live="polite">
+    <section class="empty" id="intro">
+      <h1>Tiền của bạn đi đâu tháng này?</h1>
+      <p>Dán mã người dùng và chọn tháng để xem báo cáo.</p>
+      <p class="hint">Chưa có mã? Trong PowerShell, sau khi tạo user, chạy <code>$u.id</code> để lấy mã.</p>
+    </section>
+  </main>
+
+  <script src="/dashboard.js"></script>
+</body>
+</html>

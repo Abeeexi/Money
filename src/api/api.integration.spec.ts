@@ -334,3 +334,24 @@ describe('GET /api/users/:id/insights/monthly/chat và /dashboard', () => {
     expect((await call('GET', `/users/${id}/insights/monthly/dashboard`)).status).toBe(404);
   });
 });
+
+describe('Trang dashboard (file tĩnh)', () => {
+  const root = () => baseUrl.replace(/\/api$/, '');
+
+  it('GET / trả trang HTML', async () => {
+    const res = await fetch(`${root()}/`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/html');
+    expect(await res.text()).toContain('<title>Sổ tiền tháng này</title>');
+  });
+
+  it.each([['/dashboard.js', 'javascript'], ['/dashboard.css', 'text/css']])('GET %s', async (path, type) => {
+    const res = await fetch(`${root()}${path}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain(type);
+  });
+
+  it('API vẫn nằm dưới /api', async () => {
+    expect((await call('GET', '/health')).status).toBe(200);
+  });
+});

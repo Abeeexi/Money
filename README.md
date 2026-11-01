@@ -21,12 +21,13 @@ npm run dev                 # chạy server (http://localhost:3000)
 prisma/
   schema.prisma              # User, FinancialProfile, Transaction (tiền: BigInt, đơn vị đồng)
   migrations/                # migration SQL — không sửa DB bằng tay
+public/                      # ✅ trang dashboard (http://localhost:3000/)
 src/
   data/                      # ✅ ingest + chuẩn hóa
   logic/                     # ✅ rule engine: tổng hợp tháng, ngân sách, cảnh báo, phân loại từ khóa
   ai/                        # ✅ phân loại + nhận xét theo persona (đang dùng mock)
   api/                       # ✅ REST API (/api/...)
-  presentation/              # ⏳ template output theo persona
+  presentation/              # ✅ tin nhắn chat + thẻ dashboard theo persona
 ```
 
 ## Lớp data (feature 1)
@@ -76,6 +77,8 @@ Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là 
 | DELETE | `/api/users/:userId/budgets/:category` | | 204 |
 | GET    | `/api/users/:userId/reports/monthly?month=YYYY-MM` | | báo cáo tháng (bỏ trống = tháng này) |
 | GET    | `/api/users/:userId/insights/monthly?month=YYYY-MM` | | nhận xét + khuyến nghị theo persona, kèm báo cáo |
+| GET    | `/api/users/:userId/insights/monthly/chat?month=YYYY-MM` | | `{ text }` tin nhắn chat ngắn |
+| GET    | `/api/users/:userId/insights/monthly/dashboard?month=YYYY-MM` | | `{ cards: [...] }` thẻ cho dashboard |
 
 - `persona`: `OFFICE_WORKER` / `STUDENT` / `SAVER`, hoặc tiếng Việt: "công sở", "sinh viên", "tiết kiệm".
 - `:category`: mã enum (`FOOD`) hoặc nhãn tiếng Việt đã encode URL.
@@ -108,3 +111,29 @@ Luồng: giao dịch → rule từ khóa → **AI phân loại phần còn sót*
 - Kết quả phân loại AI chỉ dùng trong bộ nhớ, chưa ghi lại DB → `reports/monthly` (chỉ dùng rule) có thể
   khác `insights/monthly` ở phần chưa phân loại.
 - Thêm model thật: viết class kế thừa `AiProvider` (chỉ cần hàm `complete(prompt)` trả văn bản) và thêm vào `createAiProvider`.
+
+## Lớp presentation (feature 5)
+
+Chỉ định dạng, không tính toán lại. Đầu vào: kết quả của lớp ai + tên/thu nhập/mục tiêu của user.
+
+**Chat** (`chat.template.ts`): chào → headline → số liệu chính → ngân sách cần chú ý (tối đa 3) → 1 lời khuyên → kết. Tối đa 1000 ký tự.
+
+**Dashboard** (`dashboard.template.ts`): mảng thẻ JSON để client tự vẽ. Mọi số tiền có cả `amount` (số) và `display` ("2.100.000đ").
+Thẻ không có dữ liệu thì bị bỏ (vd chưa đặt ngân sách → không có thẻ `budgets`).
+`tone`: `danger` (đỏ) / `warning` (vàng) / `ok` (xanh) / `neutral` (xám). `progress` 0–100 dùng vẽ thanh tiến độ.
+
+| Persona | Giọng chat | Thứ tự thẻ |
+|---------|------------|-----------|
+| STUDENT | thân mật ("Chào An 👋 ... nè") | headline → budgets → breakdown → summary → saving_goal → recommendations |
+| OFFICE_WORKER | gọn, lịch sự | summary → headline → budgets → breakdown → saving_goal → recommendations |
+| SAVER | tập trung tiết kiệm, chat luôn có dòng 🎯 tiến độ | saving_goal → summary → budgets → breakdown → headline → recommendations |
+
+## Trang dashboard (feature 6)
+
+Mở `http://localhost:3000/` khi đang chạy `npm run dev`. Dán mã user (`$u.id`), chọn tháng, bấm **Xem báo cáo**.
+
+- HTML/CSS/JS thuần trong `public/`, không cần build. Gọi `/insights/monthly/dashboard` và `/chat`.
+- Link có thể lưu lại: `http://localhost:3000/?user=<id>&month=2026-11`. Trang nhớ mã user lần trước (localStorage).
+- Thẻ hiển thị theo thứ tự persona do server trả về. Màu trạng thái luôn kèm biểu tượng + chữ ("Đã vượt", "Sắp chạm").
+- Có chế độ tối theo cài đặt hệ điều hành; dùng được trên điện thoại.
+- Font Be Vietnam Pro tải từ Google Fonts; mất mạng thì dùng font hệ thống.
