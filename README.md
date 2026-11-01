@@ -23,7 +23,7 @@ prisma/
   migrations/                # migration SQL — không sửa DB bằng tay
 src/
   data/                      # ✅ ingest + chuẩn hóa
-  logic/                     # ⏳ rule engine (feature sau)
+  logic/                     # ✅ rule engine: tổng hợp tháng, ngân sách, cảnh báo, phân loại từ khóa
   ai/                        # ⏳ phân loại + insight (mock trước)
   api/                       # ⏳ REST API
   presentation/              # ⏳ template output theo persona
@@ -46,3 +46,17 @@ Quy tắc quan trọng:
 - Từ chối ngày không tồn tại (`31/02/2026`).
 - Lớp data **không** đoán category từ mô tả — việc đó thuộc `logic/` và `ai/`.
 - Chống trùng theo `(user, source, externalId)`: trong cùng lô và với dữ liệu đã có trong DB.
+
+## Lớp logic (feature 2)
+
+- `BudgetService.set(userId, category, monthlyLimit)` — user tự đặt hạn mức tháng cho từng category
+  (nhận `"FOOD"` hoặc `"Ăn uống"`); đặt lại thì cập nhật. Không cho đặt cho `SALARY`/`UNCATEGORIZED`.
+- `MonthlyReportService.getReport(userId, "2026-11")` → `{ summary, budgets, uncategorizedCount }`.
+
+Quy tắc:
+- Tháng tính theo **giờ Việt Nam**: giao dịch 23:30 ngày 31/10 thuộc tháng 10.
+- Trạng thái ngân sách (so sánh bằng số nguyên, không float):
+  `OK` < 80% ≤ `WARNING` ≤ 100% < `EXCEEDED`. Chi đúng bằng hạn mức là WARNING (chạm, chưa vượt).
+- Giao dịch `UNCATEGORIZED` được đoán category qua từ khóa trong mô tả (`classify-by-keywords.ts`),
+  chỉ trong bộ nhớ khi làm báo cáo, chưa ghi lại DB. Không đoán được thì giữ nguyên để lớp `ai/` xử lý.
+- Category có chi tiêu nhưng chưa đặt ngân sách không xuất hiện trong `budgets`.
