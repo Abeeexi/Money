@@ -24,7 +24,7 @@ prisma/
 src/
   data/                      # ✅ ingest + chuẩn hóa
   logic/                     # ✅ rule engine: tổng hợp tháng, ngân sách, cảnh báo, phân loại từ khóa
-  ai/                        # ⏳ phân loại + insight (mock trước)
+  ai/                        # ✅ phân loại + nhận xét theo persona (đang dùng mock)
   api/                       # ✅ REST API (/api/...)
   presentation/              # ⏳ template output theo persona
 ```
@@ -75,6 +75,7 @@ Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là 
 | PUT    | `/api/users/:userId/budgets/:category` | `{ monthlyLimit }` | ngân sách vừa đặt |
 | DELETE | `/api/users/:userId/budgets/:category` | | 204 |
 | GET    | `/api/users/:userId/reports/monthly?month=YYYY-MM` | | báo cáo tháng (bỏ trống = tháng này) |
+| GET    | `/api/users/:userId/insights/monthly?month=YYYY-MM` | | nhận xét + khuyến nghị theo persona, kèm báo cáo |
 
 - `persona`: `OFFICE_WORKER` / `STUDENT` / `SAVER`, hoặc tiếng Việt: "công sở", "sinh viên", "tiết kiệm".
 - `:category`: mã enum (`FOOD`) hoặc nhãn tiếng Việt đã encode URL.
@@ -92,3 +93,18 @@ Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/users/$($u.id)/bud
   -Body '{"monthlyLimit":2000000}'
 Invoke-RestMethod "http://localhost:3000/api/users/$($u.id)/reports/monthly?month=2026-11" | ConvertTo-Json -Depth 5
 ```
+
+## Lớp ai (feature 4)
+
+`GET /api/users/:userId/insights/monthly` → `{ month, persona, generatedBy, headline, insights, recommendations, report }`.
+
+Luồng: giao dịch → rule từ khóa → **AI phân loại phần còn sót** → tổng hợp + ngân sách → **AI sinh nhận xét** theo profile.
+
+- Provider chọn bằng `AI_PROVIDER` trong `.env`. Hiện chỉ có `mock`; giá trị khác → server dừng khi khởi động, báo lỗi rõ.
+- `mock`: nhận xét sinh bằng rule theo persona × category (`persona-tips.ts`), dựa trên số liệu thật. Mock **không** phân loại giao dịch.
+- Gửi cho AI: persona, thu nhập, mục tiêu tiết kiệm, số liệu tháng. **Không gửi** email, tên, userId.
+- Output AI được kiểm tra (JSON, kiểu, độ dài, category hợp lệ). AI lỗi / sai định dạng / quá 15 giây
+  → tự dùng rule thay thế, `generatedBy: "fallback"`. Phân loại AI lỗi → giữ `UNCATEGORIZED`.
+- Kết quả phân loại AI chỉ dùng trong bộ nhớ, chưa ghi lại DB → `reports/monthly` (chỉ dùng rule) có thể
+  khác `insights/monthly` ở phần chưa phân loại.
+- Thêm model thật: viết class kế thừa `AiProvider` (chỉ cần hàm `complete(prompt)` trả văn bản) và thêm vào `createAiProvider`.

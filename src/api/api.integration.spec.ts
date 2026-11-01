@@ -289,3 +289,48 @@ describe('GET /api/users/:id/insights/monthly', () => {
     expect((await call('GET', `/users/${userId}/insights/monthly?month=2026-13`)).status).toBe(400);
   });
 });
+
+describe('GET /api/users/:id/insights/monthly/chat và /dashboard', () => {
+  async function seed(persona: string, email: string) {
+    const userId = await createUser(email, persona);
+    await call('POST', `/users/${userId}/transactions`, {
+      transactions: [
+        { amount: '5tr', category: 'Lương', timestamp: '01/11/2026', source: 'bank' },
+        { amount: '-1.800.000', category: 'Ăn uống', timestamp: '02/11/2026', source: 'MoMo' },
+        { amount: '-300k', description: 'GrabFood tối', timestamp: '03/11/2026', source: 'MoMo' },
+        { amount: '-850k', description: 'Grab đi học', timestamp: '04/11/2026', source: 'MoMo' },
+      ],
+    });
+    await call('PUT', `/users/${userId}/budgets/FOOD`, { monthlyLimit: 2_000_000 });
+    await call('PUT', `/users/${userId}/budgets/TRANSPORT`, { monthlyLimit: 1_000_000 });
+    return userId;
+  }
+
+  it('chat: tin nhắn ngắn có tên, headline, ngân sách cần chú ý', async () => {
+    const userId = await seed('sinh viên', 'chat@example.com');
+    const res = await call('GET', `/users/${userId}/insights/monthly/chat?month=2026-11`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ month: '2026-11', persona: 'STUDENT', generatedBy: 'mock' });
+    expect(res.body.text).toContain('Chào An 👋 Tổng kết tháng 11/2026 của bạn nè:');
+    expect(res.body.text).toContain('• 🔴 Ăn uống: 2.100.000đ / 2.000.000đ (105%)');
+    expect(res.body.text).toContain('• 🟡 Đi lại: 850.000đ / 1.000.000đ (85%)');
+  });
+
+  it('dashboard: thẻ theo thứ tự persona', async () => {
+    const userId = await seed('tiết kiệm', 'dash@example.com');
+    const res = await call('GET', `/users/${userId}/insights/monthly/dashboard?month=2026-11`);
+    expect(res.status).toBe(200);
+    expect(res.body.persona).toBe('SAVER');
+    // User mẫu chưa đặt mục tiêu tiết kiệm -> không có thẻ saving_goal
+    expect(res.body.cards.map((c: { type: string }) => c.type)).toEqual([
+      'summary', 'budgets', 'breakdown', 'headline', 'recommendations',
+    ]);
+    expect(res.body.cards[1].items[0]).toMatchObject({ category: 'FOOD', progress: 100, tone: 'danger' });
+  });
+
+  it('404 với user không tồn tại', async () => {
+    const id = '00000000-0000-0000-0000-000000000000';
+    expect((await call('GET', `/users/${id}/insights/monthly/chat`)).status).toBe(404);
+    expect((await call('GET', `/users/${id}/insights/monthly/dashboard`)).status).toBe(404);
+  });
+});

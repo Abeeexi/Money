@@ -19,9 +19,16 @@ function rankedExpenses(ctx: InsightContext): [Category, number][] {
     .sort((a, b) => b[1] - a[1]);
 }
 
-/** Thu nhập để so sánh: ưu tiên thu thực tế trong tháng, không có thì lấy thu nhập khai trong profile. */
+/**
+ * Thu nhập để so sánh: ưu tiên thu thực tế trong tháng, không có thì lấy thu nhập khai trong profile.
+ * Trả về 0 nếu không biết. Dùng chung với lớp presentation để hai nơi luôn khớp số.
+ */
+export function incomeForComparison(totalIncome: number, profileIncome: number | null): number {
+  return totalIncome > 0 ? totalIncome : (profileIncome ?? 0);
+}
+
 function referenceIncome(ctx: InsightContext): number {
-  return ctx.summary.totalIncome > 0 ? ctx.summary.totalIncome : (ctx.monthlyIncome ?? 0);
+  return incomeForComparison(ctx.summary.totalIncome, ctx.monthlyIncome);
 }
 
 export function buildHeadline(ctx: InsightContext): string {
