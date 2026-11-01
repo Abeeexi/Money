@@ -3,6 +3,9 @@ import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { AddressInfo } from 'node:net';
+import { AiProvider } from '../ai/ai.provider';
+import { AiOptions, AiService } from '../ai/ai.service';
+import { MockAiProvider } from '../ai/mock.provider';
 import { BudgetStore } from '../data/budget.store';
 import { TransactionIngestService } from '../data/transaction-ingest.service';
 import { TransactionStore } from '../data/transaction.store';
@@ -32,6 +35,9 @@ async function startApp(): Promise<void> {
       { provide: UserStore, useValue: new InMemoryUserStore() },
       { provide: TransactionStore, useValue: new InMemoryTransactionStore() },
       { provide: BudgetStore, useValue: new InMemoryBudgetStore() },
+      { provide: AiProvider, useValue: new MockAiProvider() },
+      AiOptions,
+      AiService,
     ],
   })
   class TestModule {}
@@ -238,5 +244,48 @@ describe('GET /api/users/:id/reports/monthly', () => {
 
   it('404 khi user không tồn tại', async () => {
     expect((await call('GET', '/users/00000000-0000-0000-0000-000000000000/reports/monthly')).status).toBe(404);
+  });
+});
+
+describe('GET /api/users/:id/insights/monthly', () => {
+  it('trả nhận xét theo persona kèm số liệu báo cáo', async () => {
+    const userId = await createUser('sv@example.com', 'sinh viên');
+    await call('POST', `/users/${userId}/transactions`, {
+      transactions: [
+        { amount: '5tr', category: 'Lương', timestamp: '01/11/2026', source: 'bank' },
+        { amount: '-1.800.000', category: 'Ăn uống', timestamp: '02/11/2026', source: 'MoMo' },
+        { amount: '-300k', description: 'GrabFood tối', timestamp: '03/11/2026', source: 'MoMo' },
+      ],
+    });
+    await call('PUT', `/users/${userId}/budgets/FOOD`, { monthlyLimit: 2_000_000 });
+
+    const res = await call('GET', `/users/${userId}/insights/monthly?month=2026-11`);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      month: '2026-11',
+      persona: 'STUDENT',
+      generatedBy: 'mock',
+      headline: 'Cần chú ý: bạn đã vượt ngân sách ăn uống trong tháng 11/2026.',
+    });
+    expect(res.body.insights[0]).toBe('Tổng chi 2.100.000đ, nhiều nhất là ăn uống 2.100.000đ (100% tổng chi).');
+    expect(res.body.recommendations[0]).toContain('căng tin trường'); // lời khuyên dành cho sinh viên
+    expect(res.body.report.budgets[0]).toMatchObject({ category: 'FOOD', status: 'EXCEEDED' });
+  });
+
+  it('persona công sở nhận lời khuyên khác với cùng số liệu', async () => {
+    const userId = await createUser('cs@example.com', 'công sở');
+    await call('POST', `/users/${userId}/transactions`, {
+      transactions: [{ amount: '-2.100.000', category: 'Ăn uống', timestamp: '02/11/2026', source: 'MoMo' }],
+    });
+    await call('PUT', `/users/${userId}/budgets/FOOD`, { monthlyLimit: 2_000_000 });
+    const res = await call('GET', `/users/${userId}/insights/monthly?month=2026-11`);
+    expect(res.body.persona).toBe('OFFICE_WORKER');
+    expect(res.body.recommendations[0]).toContain('Mang cơm trưa đi làm');
+  });
+
+  it('404 user không tồn tại, 400 tháng sai', async () => {
+    expect((await call('GET', '/users/00000000-0000-0000-0000-000000000000/insights/monthly')).status).toBe(404);
+    const userId = await createUser();
+    expect((await call('GET', `/users/${userId}/insights/monthly?month=2026-13`)).status).toBe(400);
   });
 });

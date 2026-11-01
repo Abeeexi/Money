@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { BudgetStore } from '../data/budget.store';
-import { TransactionStore } from '../data/transaction.store';
+import { StoredTransaction, TransactionStore } from '../data/transaction.store';
 import { checkBudgets } from './budget-check';
 import { applyKeywordRules } from './classify-by-keywords';
 import { BudgetAlert, MonthKey, MonthlySummary } from './logic.types';
 import { monthRange } from './month.util';
 import { summarizeMonth } from './summarize';
+
+/** Nhận danh sách giao dịch, trả về danh sách đã (có thể) được gán category. */
+export type Classifier = (entries: StoredTransaction[]) => Promise<StoredTransaction[]>;
 
 export interface MonthlyReport {
   summary: MonthlySummary;
@@ -22,7 +25,15 @@ export class MonthlyReportService {
     private readonly budgets: BudgetStore,
   ) {}
 
-  async getReport(userId: string, month: MonthKey): Promise<MonthlyReport> {
+  /**
+   * @param options.classify  Bước phân loại bổ sung sau rule từ khóa (vd lớp ai/ truyền vào).
+   *                          Lớp logic không phụ thuộc ai/ — chỉ nhận một hàm.
+   */
+  async getReport(
+    userId: string,
+    month: MonthKey,
+    options: { classify?: Classifier } = {},
+  ): Promise<MonthlyReport> {
     const { start, end } = monthRange(month); // validate tháng trước khi gọi DB
     const [rows, limits] = await Promise.all([
       this.transactions.findByUserInRange(userId, start, end),
@@ -30,13 +41,14 @@ export class MonthlyReportService {
     ]);
 
     // Phân loại tạm trong bộ nhớ để báo cáo chính xác hơn; không ghi lại DB ở feature này.
-    const { entries, stillUncategorized } = applyKeywordRules(rows);
+    let entries = applyKeywordRules(rows).entries;
+    if (options.classify) entries = await options.classify(entries);
     const summary = summarizeMonth(entries, month);
 
     return {
       summary,
       budgets: checkBudgets(summary, limits),
-      uncategorizedCount: stillUncategorized,
+      uncategorizedCount: entries.filter((e) => e.category === 'UNCATEGORIZED').length,
     };
   }
 }

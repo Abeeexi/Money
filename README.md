@@ -25,7 +25,7 @@ src/
   data/                      # ✅ ingest + chuẩn hóa
   logic/                     # ✅ rule engine: tổng hợp tháng, ngân sách, cảnh báo, phân loại từ khóa
   ai/                        # ⏳ phân loại + insight (mock trước)
-  api/                       # ⏳ REST API
+  api/                       # ✅ REST API (/api/...)
   presentation/              # ⏳ template output theo persona
 ```
 
@@ -60,3 +60,35 @@ Quy tắc:
 - Giao dịch `UNCATEGORIZED` được đoán category qua từ khóa trong mô tả (`classify-by-keywords.ts`),
   chỉ trong bộ nhớ khi làm báo cáo, chưa ghi lại DB. Không đoán được thì giữ nguyên để lớp `ai/` xử lý.
 - Category có chi tiêu nhưng chưa đặt ngân sách không xuất hiện trong `budgets`.
+
+## REST API (feature 3)
+
+Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là số nguyên (đồng).
+
+| Method | Đường dẫn | Body | Kết quả |
+|--------|-----------|------|---------|
+| GET    | `/api/health` | | `{ status: "ok" }` |
+| POST   | `/api/users` | `{ email, name?, persona, monthlyIncome?, monthlySavingGoal? }` | 201 user + profile |
+| GET    | `/api/users/:userId` | | user + profile |
+| POST   | `/api/users/:userId/transactions` | `{ transactions: [...] }` (tối đa 1000) | 201 `{ received, saved, skippedDuplicates, rejected }` |
+| GET    | `/api/users/:userId/budgets` | | `{ budgets: [...] }` |
+| PUT    | `/api/users/:userId/budgets/:category` | `{ monthlyLimit }` | ngân sách vừa đặt |
+| DELETE | `/api/users/:userId/budgets/:category` | | 204 |
+| GET    | `/api/users/:userId/reports/monthly?month=YYYY-MM` | | báo cáo tháng (bỏ trống = tháng này) |
+
+- `persona`: `OFFICE_WORKER` / `STUDENT` / `SAVER`, hoặc tiếng Việt: "công sở", "sinh viên", "tiết kiệm".
+- `:category`: mã enum (`FOOD`) hoặc nhãn tiếng Việt đã encode URL.
+- Lỗi trả về `{ statusCode, error, message }`: 400 dữ liệu sai, 404 không tìm thấy, 409 email trùng.
+- ⚠️ **Chưa có xác thực**: ai biết `userId` đều gọi được. Phải thêm auth trước khi đưa lên môi trường thật.
+
+Ví dụ (PowerShell):
+
+```powershell
+$u = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/users -ContentType 'application/json' `
+  -Body '{"email":"an@example.com","persona":"sinh vien","monthlyIncome":5000000}'
+Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/users/$($u.id)/transactions" -ContentType 'application/json' `
+  -Body '{"transactions":[{"amount":"-45k","description":"Com trua","timestamp":"01/11/2026","source":"MoMo"}]}'
+Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/users/$($u.id)/budgets/FOOD" -ContentType 'application/json' `
+  -Body '{"monthlyLimit":2000000}'
+Invoke-RestMethod "http://localhost:3000/api/users/$($u.id)/reports/monthly?month=2026-11" | ConvertTo-Json -Depth 5
+```
