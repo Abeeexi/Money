@@ -1,0 +1,93 @@
+// Schema DB cho trợ lý tài chính cá nhân.
+// Quy ước: mọi số tiền là VND, kiểu BigInt (đồng), không dùng float/decimal.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Persona {
+  OFFICE_WORKER // dân công sở
+  STUDENT // sinh viên
+  SAVER // người tiết kiệm
+}
+
+enum TransactionDirection {
+  EXPENSE
+  INCOME
+}
+
+enum TransactionSource {
+  MANUAL // user nhập tay
+  CSV // import file
+  BANK // sao kê / SMS ngân hàng
+  EWALLET // MoMo, ZaloPay, ...
+}
+
+enum Category {
+  FOOD // ăn uống
+  TRANSPORT // đi lại
+  SHOPPING // mua sắm
+  BILLS // hóa đơn: điện, nước, internet, điện thoại
+  HOUSING // nhà ở, tiền trọ
+  ENTERTAINMENT // giải trí
+  HEALTH // sức khỏe
+  EDUCATION // học tập
+  TRANSFER // chuyển khoản cá nhân
+  SALARY // lương, thu nhập
+  OTHER // đã biết nhưng không thuộc nhóm nào
+  UNCATEGORIZED // chưa phân loại, chờ logic/ai xử lý
+}
+
+model User {
+  id           String            @id @default(uuid()) @db.Uuid
+  email        String            @unique
+  name         String?
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  profile      FinancialProfile?
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+/// Profile tài chính: context bắt buộc cho prompt AI và template output.
+model FinancialProfile {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @unique @map("user_id") @db.Uuid
+  persona          Persona
+  monthlyIncome    BigInt?  @map("monthly_income")
+  monthlySavingGoal BigInt? @map("monthly_saving_goal")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("financial_profiles")
+}
+
+model Transaction {
+  id          String               @id @default(uuid()) @db.Uuid
+  userId      String               @map("user_id") @db.Uuid
+  /// ID gốc từ nguồn dữ liệu, dùng để chống import trùng.
+  externalId  String?              @map("external_id")
+  /// Số tiền dương (đồng). Chiều tiền nằm ở `direction`.
+  amount      BigInt
+  direction   TransactionDirection
+  category    Category             @default(UNCATEGORIZED)
+  /// Nhãn category gốc trước khi chuẩn hóa (để debug / AI tham khảo).
+  rawCategory String?              @map("raw_category")
+  description String?
+  occurredAt  DateTime             @map("occurred_at") @db.Timestamptz(3)
+  source      TransactionSource
+  createdAt   DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, source, externalId])
+  @@index([userId, occurredAt])
+  @@index([userId, category])
+  @@map("transactions")
+}
