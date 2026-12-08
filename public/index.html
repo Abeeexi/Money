@@ -3,35 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sổ tiền tháng này</title>
+  <meta name="theme-color" content="#10b26c">
+  <title>Sổ tiền</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/dashboard.css">
 </head>
 <body>
-  <header class="topbar">
-    <span class="brand">Sổ tiền</span>
-    <form id="lookup" class="lookup" autocomplete="off">
-      <label class="field">
-        <span>Mã người dùng</span>
-        <input id="userId" name="userId" required spellcheck="false" placeholder="dán ID user vào đây">
-      </label>
-      <label class="field field-month">
-        <span>Tháng</span>
-        <input id="month" name="month" type="month" required>
-      </label>
-      <button type="submit">Xem báo cáo</button>
-    </form>
+  <!-- Màn hình đăng nhập / đăng ký (JS vẽ nội dung) -->
+  <div class="auth" id="auth" hidden></div>
+
+  <header class="topbar" id="topbar" hidden>
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14h2"/></svg>
+        </span>
+        <span style="min-width:0">
+          <span class="brand-name">Sổ tiền</span>
+          <span class="brand-sub" id="whoami">Trợ lý tài chính của bạn</span>
+        </span>
+      </div>
+      <div class="top-actions" id="topActions">
+        <div class="month-switch" role="group" aria-label="Chọn tháng">
+          <button type="button" class="icon-btn" id="prevMonth" aria-label="Tháng trước">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <span id="monthLabel" class="month-label"></span>
+          <button type="button" class="icon-btn" id="nextMonth" aria-label="Tháng sau">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <button type="button" class="text-btn" id="switchUser">Đăng xuất</button>
+      </div>
+    </div>
   </header>
 
-  <main id="app" aria-live="polite">
-    <section class="empty" id="intro">
-      <h1>Tiền của bạn đi đâu tháng này?</h1>
-      <p>Dán mã người dùng và chọn tháng để xem báo cáo.</p>
-      <p class="hint">Chưa có mã? Trong PowerShell, sau khi tạo user, chạy <code>$u.id</code> để lấy mã.</p>
-    </section>
-  </main>
+  <div class="layout" id="app" hidden>
+    <main class="conversation">
+      <div id="report"></div>
+      <ol class="thread" id="thread" aria-live="polite"></ol>
+      <form class="composer" id="composer" autocomplete="off">
+        <p class="composer-title">Ghi nhanh một khoản</p>
+        <div class="composer-row">
+          <label class="visually-hidden" for="quickText">Ghi khoản mới</label>
+          <input id="quickText" placeholder="Vd: 45k cơm trưa, 5tr lương, 200k tiền điện hôm qua">
+          <button type="submit" class="send-btn" aria-label="Ghi">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+        </div>
+        <div class="chips" id="chips" role="group" aria-label="Nhóm cho khoản sắp ghi"></div>
+      </form>
+    </main>
+
+    <aside class="side" id="side">
+      <section class="panel" aria-labelledby="budgetsTitle">
+        <div class="panel-head">
+          <h2 id="budgetsTitle">Ngân sách</h2>
+          <button type="button" class="text-btn" id="addBudget">+ Thêm</button>
+        </div>
+        <div id="budgets"></div>
+      </section>
+      <section class="panel" aria-labelledby="txTitle">
+        <div class="panel-head"><h2 id="txTitle">Giao dịch</h2></div>
+        <div id="transactions"></div>
+      </section>
+    </aside>
+  </div>
 
   <script src="/dashboard.js"></script>
 </body>

@@ -1,9 +1,11 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { monthKeyOf } from '../logic/month.util';
 import { MonthlyReport, MonthlyReportService } from '../logic/monthly-report.service';
 import { UserService } from '../logic/user.service';
+import { AuthGuard } from './auth.guard';
 
 @Controller('users/:userId/reports')
+@UseGuards(AuthGuard)
 export class ReportsController {
   constructor(
     private readonly users: UserService,

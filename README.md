@@ -69,9 +69,15 @@ Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là 
 | Method | Đường dẫn | Body | Kết quả |
 |--------|-----------|------|---------|
 | GET    | `/api/health` | | `{ status: "ok" }` |
-| POST   | `/api/users` | `{ email, name?, persona, monthlyIncome?, monthlySavingGoal? }` | 201 user + profile |
+| POST   | `/api/auth/register` | `{ email, password, name?, persona, monthlyIncome?, monthlySavingGoal? }` | 201 `{ token, user }` |
+| POST   | `/api/auth/login` | `{ email, password }` | `{ token, user }` |
+| GET    | `/api/auth/me` | | user + profile của người đang đăng nhập |
 | GET    | `/api/users/:userId` | | user + profile |
 | POST   | `/api/users/:userId/transactions` | `{ transactions: [...] }` (tối đa 1000) | 201 `{ received, saved, skippedDuplicates, rejected }` |
+| GET    | `/api/users/:userId/transactions?month=YYYY-MM` | | `{ transactions: [...] }` mới nhất trước |
+| POST   | `/api/users/:userId/transactions/quick` | `{ text: "45k cơm tấm hôm qua", category? }` | 201 giao dịch + ngân sách nhóm đó + `reply` |
+| PATCH  | `/api/users/:userId/transactions/:id` | `{ amount?, direction?, category?, description?, timestamp? }` | giao dịch đã sửa |
+| DELETE | `/api/users/:userId/transactions/:id` | | 204 |
 | GET    | `/api/users/:userId/budgets` | | `{ budgets: [...] }` |
 | PUT    | `/api/users/:userId/budgets/:category` | `{ monthlyLimit }` | ngân sách vừa đặt |
 | DELETE | `/api/users/:userId/budgets/:category` | | 204 |
@@ -82,19 +88,23 @@ Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là 
 
 - `persona`: `OFFICE_WORKER` / `STUDENT` / `SAVER`, hoặc tiếng Việt: "công sở", "sinh viên", "tiết kiệm".
 - `:category`: mã enum (`FOOD`) hoặc nhãn tiếng Việt đã encode URL.
-- Lỗi trả về `{ statusCode, error, message }`: 400 dữ liệu sai, 404 không tìm thấy, 409 email trùng.
-- ⚠️ **Chưa có xác thực**: ai biết `userId` đều gọi được. Phải thêm auth trước khi đưa lên môi trường thật.
+- Lỗi trả về `{ statusCode, error, message }`: 400 dữ liệu sai, 401 chưa đăng nhập / sai mật khẩu,
+  403 truy cập dữ liệu người khác, 404 không tìm thấy, 409 email trùng.
+- Trừ `/api/health`, `/api/auth/register`, `/api/auth/login`: mọi route cần header `Authorization: Bearer <token>`,
+  và `:userId` phải là chính người đăng nhập (xem mục Đăng nhập bên dưới).
 
 Ví dụ (PowerShell):
 
 ```powershell
-$u = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/users -ContentType 'application/json' `
-  -Body '{"email":"an@example.com","persona":"sinh vien","monthlyIncome":5000000}'
-Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/users/$($u.id)/transactions" -ContentType 'application/json' `
+$r = Invoke-RestMethod -Method Post -Uri http://localhost:3000/api/auth/register -ContentType 'application/json' `
+  -Body '{"email":"an@example.com","password":"mat-khau-123","persona":"sinh vien","monthlyIncome":5000000}'
+$h = @{ Authorization = "Bearer $($r.token)" }
+$id = $r.user.id
+Invoke-RestMethod -Method Post -Uri "http://localhost:3000/api/users/$id/transactions" -Headers $h -ContentType 'application/json' `
   -Body '{"transactions":[{"amount":"-45k","description":"Com trua","timestamp":"01/11/2026","source":"MoMo"}]}'
-Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/users/$($u.id)/budgets/FOOD" -ContentType 'application/json' `
+Invoke-RestMethod -Method Put -Uri "http://localhost:3000/api/users/$id/budgets/FOOD" -Headers $h -ContentType 'application/json' `
   -Body '{"monthlyLimit":2000000}'
-Invoke-RestMethod "http://localhost:3000/api/users/$($u.id)/reports/monthly?month=2026-11" | ConvertTo-Json -Depth 5
+Invoke-RestMethod "http://localhost:3000/api/users/$id/reports/monthly?month=2026-11" -Headers $h | ConvertTo-Json -Depth 5
 ```
 
 ## Lớp ai (feature 4)
@@ -130,10 +140,57 @@ Thẻ không có dữ liệu thì bị bỏ (vd chưa đặt ngân sách → kh�
 
 ## Trang dashboard (feature 6)
 
-Mở `http://localhost:3000/` khi đang chạy `npm run dev`. Dán mã user (`$u.id`), chọn tháng, bấm **Xem báo cáo**.
+Mở `http://localhost:3000/` khi đang chạy `npm run dev`, đăng nhập (hoặc tạo tài khoản) rồi chọn tháng.
 
 - HTML/CSS/JS thuần trong `public/`, không cần build. Gọi `/insights/monthly/dashboard` và `/chat`.
-- Link có thể lưu lại: `http://localhost:3000/?user=<id>&month=2026-11`. Trang nhớ mã user lần trước (localStorage).
+- Link có thể lưu lại: `http://localhost:3000/?month=2026-11`. Trang nhớ phiên đăng nhập (token trong localStorage, 30 ngày).
 - Thẻ hiển thị theo thứ tự persona do server trả về. Màu trạng thái luôn kèm biểu tượng + chữ ("Đã vượt", "Sắp chạm").
 - Có chế độ tối theo cài đặt hệ điều hành; dùng được trên điện thoại.
 - Font Be Vietnam Pro tải từ Google Fonts; mất mạng thì dùng font hệ thống.
+
+## Nhập liệu trên trang + ghi nhanh (feature 7)
+
+Trang `http://localhost:3000/` theo thiết kế "trò chuyện với trợ lý" (màu xanh mòng két):
+
+- **Ghi nhanh**: gõ như nhắn tin vào ô dưới cùng → trợ lý trả lời đã ghi vào nhóm nào và tình trạng ngân sách.
+  Có nút **Đổi nhóm** và **Hoàn tác** ngay trong câu trả lời. Các nút nhóm bên dưới ô dùng để chọn nhóm thay vì tự đoán.
+- **Cột bên**: ngân sách (thêm / sửa hạn mức / xóa) và các khoản đã ghi trong tháng (sửa / xóa có xác nhận).
+- Nút ‹ › để xem tháng khác. "Đăng xuất" để thoát / đổi tài khoản.
+
+Cách hiểu câu ghi nhanh (`src/logic/quick-entry.ts`):
+
+| Gõ | Hiểu là |
+|----|---------|
+| `45k cơm tấm` | chi 45.000đ, Ăn uống, bây giờ |
+| `200 nghìn tiền điện hôm qua` | chi 200.000đ, Hóa đơn, hôm qua |
+| `1,5 tr tiền trọ 01/11` | chi 1.500.000đ, Nhà ở, 01/11 năm nay |
+| `5tr lương` | thu 5.000.000đ (nhóm Lương → thu) |
+| `+500k mẹ cho` | thu 500.000đ (dấu `+`), chưa phân loại |
+| `phở 24 50k` | chi 50.000đ (số có đơn vị được ưu tiên), ghi chú "phở 24" |
+
+Khoản "chưa phân loại" hiện nhóm rule đoán được kèm chữ "(tự đoán)" trong danh sách.
+
+## Đăng nhập (feature 8)
+
+- Email + mật khẩu (tối thiểu 8 ký tự). Mật khẩu băm bằng scrypt (`src/logic/password.ts`), không lưu bản gốc.
+- Đăng ký / đăng nhập trả về `token` (HMAC-SHA256, hạn 30 ngày, `src/logic/auth-token.ts`). Server không lưu phiên.
+- `AuthGuard` (`src/api/auth.guard.ts`) chặn mọi route theo user: thiếu/sai/hết hạn token → 401;
+  `:userId` khác người đăng nhập → 403.
+- Sai email hay sai mật khẩu đều trả cùng một thông báo, để không lộ email nào đã đăng ký.
+- `AUTH_SECRET` (≥ 32 ký tự) bắt buộc khi `NODE_ENV=production`; dev bỏ trống thì server tạo khóa tạm.
+- User tạo trước khi có tính năng này không có mật khẩu → không đăng nhập được, cần tạo tài khoản mới.
+- Chưa có: quên mật khẩu, giới hạn số lần đăng nhập sai, đổi mật khẩu.
+
+## Đưa lên mạng (Render + Neon)
+
+Cấu hình sẵn trong `render.yaml`. Khi chạy trên Render: `npm ci --include=dev && npm run build`,
+sau đó `npm run start:prod` (= `prisma migrate deploy` rồi bật server).
+
+1. **Đẩy code lên GitHub** (repo private).
+2. **Neon** (neon.tech) → tạo project, region Singapore → copy *connection string* (bản **không** pooled,
+   có `sslmode=require`).
+3. **Render** (render.com) → đăng nhập bằng GitHub → **New → Blueprint** → chọn repo →
+   dán connection string vào `DATABASE_URL` → **Apply**. `AUTH_SECRET` được Render tự tạo.
+4. Mở link `https://so-tien-xxxx.onrender.com` trên bất kỳ máy / điện thoại nào, tạo tài khoản.
+
+Lưu ý gói miễn phí của Render: không có ai truy cập 15 phút thì server ngủ, lần mở sau chờ ~1 phút.

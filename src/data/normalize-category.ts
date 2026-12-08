@@ -32,6 +32,8 @@ const ALIASES: Record<string, Category> = {
   'luong': 'SALARY', 'thu nhap': 'SALARY', 'salary': 'SALARY', 'income': 'SALARY',
   // OTHER
   'khac': 'OTHER', 'other': 'OTHER', 'others': 'OTHER',
+  // UNCATEGORIZED (chọn tường minh "chưa phân loại")
+  'chua phan loai': 'UNCATEGORIZED',
 };
 
 export function normalizeCategory(raw: unknown): Category {

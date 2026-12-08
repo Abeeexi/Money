@@ -1,31 +1,5 @@
+import { InMemoryTransactionStore as InMemoryStore } from '../testing/in-memory.stores';
 import { TransactionIngestService } from './transaction-ingest.service';
-import { TransactionStore } from './transaction.store';
-import { NormalizedTransaction } from './transaction.types';
-
-/** Store giả trong bộ nhớ, mô phỏng skipDuplicates theo (user, source, externalId). */
-class InMemoryStore extends TransactionStore {
-  rows: NormalizedTransaction[] = [];
-
-  async saveMany(rows: NormalizedTransaction[]): Promise<number> {
-    let count = 0;
-    for (const r of rows) {
-      const dup =
-        r.externalId !== null &&
-        this.rows.some(
-          (x) => x.userId === r.userId && x.source === r.source && x.externalId === r.externalId,
-        );
-      if (!dup) {
-        this.rows.push(r);
-        count++;
-      }
-    }
-    return count;
-  }
-
-  async findByUserInRange(): Promise<never[]> {
-    return [];
-  }
-}
 
 describe('TransactionIngestService', () => {
   const USER = '11111111-1111-1111-1111-111111111111';

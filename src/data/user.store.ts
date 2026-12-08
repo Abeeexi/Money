@@ -25,9 +25,18 @@ export interface StoredUser extends NewUser {
 /** Email đã có người dùng. */
 export class EmailTakenError extends Error {}
 
+/** Thông tin đăng nhập — chỉ lớp auth dùng, không bao giờ trả ra API. */
+export interface UserCredentials {
+  id: string;
+  /** Null với user tạo trước khi có đăng nhập. */
+  passwordHash: string | null;
+}
+
 export abstract class UserStore {
   /** Ném EmailTakenError nếu email đã tồn tại. */
-  abstract create(user: NewUser): Promise<StoredUser>;
+  abstract create(user: NewUser, passwordHash?: string): Promise<StoredUser>;
+  /** `email` đã chuẩn hóa (trim + chữ thường). */
+  abstract findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
   abstract findById(id: string): Promise<StoredUser | null>;
   abstract exists(id: string): Promise<boolean>;
 }
@@ -41,12 +50,13 @@ export class PrismaUserStore extends UserStore {
     super();
   }
 
-  async create({ email, name, profile }: NewUser): Promise<StoredUser> {
+  async create({ email, name, profile }: NewUser, passwordHash?: string): Promise<StoredUser> {
     try {
       const row = await this.prisma.user.create({
         data: {
           email,
           name,
+          passwordHash: passwordHash ?? null,
           profile: {
             create: {
               persona: profile.persona,
@@ -63,6 +73,10 @@ export class PrismaUserStore extends UserStore {
       if ((e as { code?: string }).code === 'P2002') throw new EmailTakenError(`Email đã được dùng: ${email}`);
       throw e;
     }
+  }
+
+  async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
+    return this.prisma.user.findUnique({ where: { email }, select: { id: true, passwordHash: true } });
   }
 
   async findById(id: string): Promise<StoredUser | null> {

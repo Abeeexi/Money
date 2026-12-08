@@ -47,6 +47,8 @@ model User {
   id           String            @id @default(uuid()) @db.Uuid
   email        String            @unique
   name         String?
+  /// Mật khẩu đã băm (scrypt). Null với user tạo trước khi có đăng nhập.
+  passwordHash String?           @map("password_hash")
   createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
   profile      FinancialProfile?

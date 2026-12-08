@@ -1,16 +1,22 @@
-import { BadRequestException, Body, Controller, Param, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { IngestReport, TransactionIngestService } from '../data/transaction-ingest.service';
 import { RawTransaction } from '../data/transaction.types';
+import { monthKeyOf } from '../logic/month.util';
+import { QuickAddResult, TransactionPatchInput, TransactionService, TransactionView } from '../logic/transaction.service';
 import { UserService } from '../logic/user.service';
+import { renderQuickAddReply } from '../presentation/quick-entry.template';
 import { requireObject } from './request.util';
+import { AuthGuard } from './auth.guard';
 
 export const MAX_BATCH_SIZE = 1000;
 
 @Controller('users/:userId/transactions')
+@UseGuards(AuthGuard)
 export class TransactionsController {
   constructor(
     private readonly users: UserService,
     private readonly ingest: TransactionIngestService,
+    private readonly transactions: TransactionService,
   ) {}
 
   /**
@@ -33,5 +39,37 @@ export class TransactionsController {
 
     await this.users.ensureExists(userId);
     return this.ingest.ingest(userId, rows as RawTransaction[]);
+  }
+
+  /** POST /api/users/:userId/transactions/quick  { text: "45k cơm tấm hôm qua", category? } */
+  @Post('quick')
+  async quick(@Param('userId') userId: string, @Body() body: unknown): Promise<QuickAddResult & { reply: string }> {
+    const { text, category } = requireObject(body);
+    await this.users.ensureExists(userId);
+    const now = new Date();
+    const result = await this.transactions.quickAdd(userId, text, category, now);
+    return { ...result, reply: renderQuickAddReply(result, now) };
+  }
+
+  /** GET /api/users/:userId/transactions?month=YYYY-MM  (mới nhất trước; bỏ trống = tháng này) */
+  @Get()
+  async list(@Param('userId') userId: string, @Query('month') month?: string): Promise<{ transactions: TransactionView[] }> {
+    await this.users.ensureExists(userId);
+    return { transactions: await this.transactions.list(userId, month || monthKeyOf(new Date())) };
+  }
+
+  /** PATCH /api/users/:userId/transactions/:id  { amount?, direction?, category?, description?, timestamp? } */
+  @Patch(':id')
+  async update(@Param('userId') userId: string, @Param('id') id: string, @Body() body: unknown): Promise<TransactionView> {
+    await this.users.ensureExists(userId);
+    return this.transactions.update(userId, id, requireObject(body) as TransactionPatchInput);
+  }
+
+  /** DELETE /api/users/:userId/transactions/:id */
+  @Delete(':id')
+  @HttpCode(204)
+  async remove(@Param('userId') userId: string, @Param('id') id: string): Promise<void> {
+    await this.users.ensureExists(userId);
+    await this.transactions.remove(userId, id);
   }
 }

@@ -41,7 +41,7 @@ export class MonthlyReportService {
     ]);
 
     // Phân loại tạm trong bộ nhớ để báo cáo chính xác hơn; không ghi lại DB ở feature này.
-    let entries = applyKeywordRules(rows).entries;
+    let entries: StoredTransaction[] = applyKeywordRules(rows).entries;
     if (options.classify) entries = await options.classify(entries);
     const summary = summarizeMonth(entries, month);
 

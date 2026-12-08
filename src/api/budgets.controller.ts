@@ -1,10 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Put, UseGuards } from '@nestjs/common';
 import { StoredBudget } from '../data/budget.store';
 import { BudgetService } from '../logic/budget.service';
 import { UserService } from '../logic/user.service';
 import { requireObject } from './request.util';
+import { AuthGuard } from './auth.guard';
 
 @Controller('users/:userId/budgets')
+@UseGuards(AuthGuard)
 export class BudgetsController {
   constructor(
     private readonly users: UserService,

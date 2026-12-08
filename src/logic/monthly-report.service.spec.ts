@@ -1,20 +1,20 @@
 import { BudgetStore, StoredBudget } from '../data/budget.store';
-import { StoredTransaction, TransactionStore } from '../data/transaction.store';
+import { StoredTransaction, TransactionRecord } from '../data/transaction.store';
+import { InMemoryTransactionStore } from '../testing/in-memory.stores';
 import { MonthKeyError } from './month.util';
 import { MonthlyReportService } from './monthly-report.service';
 import { entry } from './test-helpers';
 
-class FakeTransactionStore extends TransactionStore {
+/** Store trong bộ nhớ (user "u1") có ghi lại các lần truy vấn. */
+class FakeTransactionStore extends InMemoryTransactionStore {
   calls: { start: Date; end: Date }[] = [];
-  constructor(private rows: StoredTransaction[]) {
+  constructor(entries: StoredTransaction[]) {
     super();
+    this.rows = entries.map((e) => ({ ...e, userId: 'u1', externalId: null, rawCategory: null, source: 'MANUAL' }));
   }
-  async saveMany(): Promise<number> {
-    return 0;
-  }
-  async findByUserInRange(_userId: string, start: Date, end: Date): Promise<StoredTransaction[]> {
+  async findByUserInRange(userId: string, start: Date, end: Date): Promise<TransactionRecord[]> {
     this.calls.push({ start, end });
-    return this.rows.filter((r) => r.occurredAt >= start && r.occurredAt < end);
+    return super.findByUserInRange(userId, start, end);
   }
 }
 

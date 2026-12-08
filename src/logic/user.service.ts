@@ -44,7 +44,8 @@ function optionalMoney(value: unknown, field: string, errors: string[]): number 
 export class UserService {
   constructor(private readonly store: UserStore) {}
 
-  async create(input: CreateUserInput): Promise<StoredUser> {
+  /** `passwordHash` do AuthService truyền vào khi đăng ký. */
+  async create(input: CreateUserInput, passwordHash?: string): Promise<StoredUser> {
     const errors: string[] = [];
 
     const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
@@ -63,7 +64,7 @@ export class UserService {
     const monthlySavingGoal = optionalMoney(input.monthlySavingGoal, 'monthlySavingGoal', errors);
 
     if (errors.length > 0 || !persona) throw new UserValidationError(errors.join('; '));
-    return this.store.create({ email, name, profile: { persona, monthlyIncome, monthlySavingGoal } });
+    return this.store.create({ email, name, profile: { persona, monthlyIncome, monthlySavingGoal } }, passwordHash);
   }
 
   async get(userId: string): Promise<StoredUser> {

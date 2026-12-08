@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { AiService, MonthlyInsight } from '../ai/ai.service';
 import { Persona } from '../data/user.store';
 import { MonthKey } from '../logic/logic.types';
@@ -7,6 +7,7 @@ import { UserService } from '../logic/user.service';
 import { renderChat } from '../presentation/chat.template';
 import { renderDashboard } from '../presentation/dashboard.template';
 import { DashboardCard, PresentationInput } from '../presentation/presentation.types';
+import { AuthGuard } from './auth.guard';
 
 interface PresentedBase {
   month: MonthKey;
@@ -15,6 +16,7 @@ interface PresentedBase {
 }
 
 @Controller('users/:userId/insights')
+@UseGuards(AuthGuard)
 export class InsightsController {
   constructor(
     private readonly ai: AiService,

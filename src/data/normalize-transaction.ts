@@ -24,6 +24,13 @@ const DIRECTION_ALIASES: Record<string, TransactionDirection> = {
   income: 'INCOME', thu: 'INCOME', in: 'INCOME', credit: 'INCOME',
 };
 
+/** "chi" / "thu" / "expense" / "INCOME"... -> enum; không nhận ra -> null. */
+export function normalizeDirection(raw: unknown): TransactionDirection | null {
+  if (typeof raw !== 'string') return null;
+  const key = foldVietnamese(raw);
+  return DIRECTION_ALIASES[key] ?? null;
+}
+
 export function normalizeSource(raw: unknown): TransactionSource | null {
   if (typeof raw !== 'string') return null;
   const key = foldVietnamese(raw);

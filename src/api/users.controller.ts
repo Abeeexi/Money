@@ -1,17 +1,13 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { StoredUser } from '../data/user.store';
-import { CreateUserInput, UserService } from '../logic/user.service';
-import { requireObject } from './request.util';
+import { UserService } from '../logic/user.service';
+import { AuthGuard } from './auth.guard';
 
+// Tạo user mới: dùng POST /api/auth/register (kèm mật khẩu).
 @Controller('users')
+@UseGuards(AuthGuard)
 export class UsersController {
   constructor(private readonly users: UserService) {}
-
-  /** POST /api/users  { email, name?, persona, monthlyIncome?, monthlySavingGoal? } */
-  @Post()
-  create(@Body() body: unknown): Promise<StoredUser> {
-    return this.users.create(requireObject(body) as CreateUserInput);
-  }
 
   /** GET /api/users/:userId */
   @Get(':userId')

@@ -12,10 +12,14 @@ import { TransactionStore } from '../data/transaction.store';
 import { UserStore } from '../data/user.store';
 import { BudgetService } from '../logic/budget.service';
 import { monthKeyOf } from '../logic/month.util';
+import { signToken } from '../logic/auth-token';
+import { AuthOptions, AuthService } from '../logic/auth.service';
 import { MonthlyReportService } from '../logic/monthly-report.service';
+import { TransactionService } from '../logic/transaction.service';
 import { UserService } from '../logic/user.service';
 import { InMemoryBudgetStore, InMemoryTransactionStore, InMemoryUserStore } from '../testing/in-memory.stores';
 import { API_CONTROLLERS } from './api.module';
+import { AuthGuard } from './auth.guard';
 import { configureApp } from './configure-app';
 
 // Integration test: chạy server Nest thật (HTTP thật, routing, filter, body parser),
@@ -32,12 +36,16 @@ async function startApp(): Promise<void> {
       BudgetService,
       MonthlyReportService,
       TransactionIngestService,
+      TransactionService,
       { provide: UserStore, useValue: new InMemoryUserStore() },
       { provide: TransactionStore, useValue: new InMemoryTransactionStore() },
       { provide: BudgetStore, useValue: new InMemoryBudgetStore() },
       { provide: AiProvider, useValue: new MockAiProvider() },
       AiOptions,
       AiService,
+      AuthService,
+      AuthGuard,
+      { provide: AuthOptions, useValue: new AuthOptions(TEST_SECRET) },
     ],
   })
   class TestModule {}
@@ -47,10 +55,25 @@ async function startApp(): Promise<void> {
   baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api`;
 }
 
-async function call(method: string, path: string, body?: unknown) {
+/** Token của từng user tạo trong test; `call` tự gắn theo userId trên đường dẫn. */
+const tokens = new Map<string, string>();
+const PASSWORD = 'mat-khau-123';
+const TEST_SECRET = 'khoa-bi-mat-chi-dung-cho-test-0123456789';
+
+// Token hợp lệ của một user không còn trong DB (vd đã bị xóa) -> các route trả 404.
+const GHOST = '00000000-0000-0000-0000-000000000000';
+tokens.set(GHOST, signToken({ sub: GHOST, exp: 4_102_444_800 }, TEST_SECRET));
+
+/** `token`: bỏ trống = tự chọn theo đường dẫn, null = không gửi token. */
+async function call(method: string, path: string, body?: unknown, token?: string | null) {
+  const owner = /^\/users\/([^/?]+)/.exec(path)?.[1];
+  const auth = token === undefined ? (owner ? tokens.get(owner) : undefined) : (token ?? undefined);
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (auth) headers.authorization = `Bearer ${auth}`;
   const res = await fetch(baseUrl + path, {
     method,
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -58,9 +81,12 @@ async function call(method: string, path: string, body?: unknown) {
 }
 
 async function createUser(email = 'an@example.com', persona = 'sinh viên') {
-  const res = await call('POST', '/users', { email, name: 'An', persona, monthlyIncome: 5_000_000 });
+  const res = await call('POST', '/auth/register', {
+    email, password: PASSWORD, name: 'An', persona, monthlyIncome: 5_000_000,
+  });
   expect(res.status).toBe(201);
-  return res.body.id as string;
+  tokens.set(res.body.user.id, res.body.token);
+  return res.body.user.id as string;
 }
 
 beforeEach(startApp);
@@ -74,26 +100,29 @@ describe('GET /api/health', () => {
 
 describe('/api/users', () => {
   it('tạo user, chuẩn hóa email và persona tiếng Việt', async () => {
-    const res = await call('POST', '/users', {
+    const res = await call('POST', '/auth/register', {
+      password: PASSWORD,
       email: '  An@Example.COM ',
       name: ' Nguyễn An ',
       persona: 'Sinh viên',
       monthlyIncome: 4_000_000,
     });
     expect(res.status).toBe(201);
-    expect(res.body).toEqual({
+    expect(res.body.token).toEqual(expect.any(String));
+    expect(res.body.user).toEqual({
       id: expect.any(String),
       email: 'an@example.com',
       name: 'Nguyễn An',
       profile: { persona: 'STUDENT', monthlyIncome: 4_000_000, monthlySavingGoal: null },
     });
 
-    const got = await call('GET', `/users/${res.body.id}`);
-    expect(got).toEqual({ status: 200, body: res.body });
+    const got = await call('GET', `/users/${res.body.user.id}`, undefined, res.body.token);
+    expect(got).toEqual({ status: 200, body: res.body.user });
+    expect(JSON.stringify(got.body)).not.toContain('password');
   });
 
   it('400 và liệt kê đủ các lỗi', async () => {
-    const res = await call('POST', '/users', { email: 'sai', persona: 'phi hành gia', monthlyIncome: -1 });
+    const res = await call('POST', '/auth/register', { email: 'sai', password: PASSWORD, persona: 'phi hành gia', monthlyIncome: -1 });
     expect(res.status).toBe(400);
     expect(res.body.message).toContain('email không hợp lệ');
     expect(res.body.message).toContain('persona phải là một trong');
@@ -101,17 +130,71 @@ describe('/api/users', () => {
   });
 
   it('400 khi body không phải object', async () => {
-    expect((await call('POST', '/users', [1, 2])).status).toBe(400);
+    expect((await call('POST', '/auth/register', [1, 2])).status).toBe(400);
   });
 
   it('409 khi email trùng', async () => {
     await createUser('an@example.com');
-    const res = await call('POST', '/users', { email: 'AN@example.com', persona: 'SAVER' });
+    const res = await call('POST', '/auth/register', { email: 'AN@example.com', password: PASSWORD, persona: 'SAVER' });
     expect(res.status).toBe(409);
   });
 
-  it.each([['00000000-0000-0000-0000-000000000000'], ['khong-phai-uuid']])('404 với id %s', async (id) => {
-    expect((await call('GET', `/users/${id}`)).status).toBe(404);
+  it.each([['00000000-0000-0000-0000-000000000000'], ['khong-phai-uuid']])('403 khi xem id %s không phải của mình', async (id) => {
+    const me = await createUser();
+    expect((await call('GET', `/users/${id}`, undefined, tokens.get(me))).status).toBe(403);
+  });
+});
+
+describe('/api/auth', () => {
+  it('đăng nhập đúng -> token dùng được; email không phân biệt hoa thường', async () => {
+    const id = await createUser('login@example.com');
+    const res = await call('POST', '/auth/login', { email: ' LOGIN@example.com ', password: PASSWORD });
+    expect(res.status).toBe(200);
+    expect(res.body.user.id).toBe(id);
+    const me = await call('GET', '/auth/me', undefined, res.body.token);
+    expect(me.status).toBe(200);
+    expect(me.body.email).toBe('login@example.com');
+  });
+
+  it.each([
+    ['sai mật khẩu', { email: 'login@example.com', password: 'sai-mat-khau' }],
+    ['email chưa đăng ký', { email: 'khong-co@example.com', password: PASSWORD }],
+    ['thiếu mật khẩu', { email: 'login@example.com' }],
+  ])('401 khi %s, cùng một thông báo', async (_, body) => {
+    await createUser('login@example.com');
+    const res = await call('POST', '/auth/login', body);
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Email hoặc mật khẩu không đúng');
+  });
+
+  it('400 khi mật khẩu quá ngắn', async () => {
+    const res = await call('POST', '/auth/register', { email: 'x@example.com', password: '123', persona: 'SAVER' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('ít nhất 8 ký tự');
+  });
+
+  it.each([
+    ['không có token', null],
+    ['token giả', 'abc.def'],
+  ])('401 khi %s', async (_, token) => {
+    const id = await createUser();
+    for (const path of [`/users/${id}`, `/users/${id}/transactions`, `/users/${id}/budgets`, `/users/${id}/reports/monthly`,
+      `/users/${id}/insights/monthly/dashboard`, '/auth/me']) {
+      expect((await call('GET', path, undefined, token)).status).toBe(401);
+    }
+  });
+
+  it('403 khi dùng token của user A để đọc / ghi dữ liệu user B', async () => {
+    const a = await createUser('a@example.com');
+    const b = await createUser('b@example.com');
+    const tokenA = tokens.get(a);
+    expect((await call('GET', `/users/${b}/transactions`, undefined, tokenA)).status).toBe(403);
+    expect((await call('POST', `/users/${b}/transactions/quick`, { text: '45k cơm' }, tokenA)).status).toBe(403);
+    expect((await call('PUT', `/users/${b}/budgets/FOOD`, { monthlyLimit: 1 }, tokenA)).status).toBe(403);
+  });
+
+  it('health không cần đăng nhập', async () => {
+    expect((await call('GET', '/health', undefined, null)).status).toBe(200);
   });
 });
 
@@ -353,5 +436,55 @@ describe('Trang dashboard (file tĩnh)', () => {
 
   it('API vẫn nằm dưới /api', async () => {
     expect((await call('GET', '/health')).status).toBe(200);
+  });
+});
+
+describe('Giao dịch: ghi nhanh, xem, sửa, xóa', () => {
+  it('ghi nhanh -> trả giao dịch, ngân sách và câu trả lời của trợ lý', async () => {
+    const userId = await createUser('quick@example.com');
+    await call('PUT', `/users/${userId}/budgets/FOOD`, { monthlyLimit: 50_000 });
+
+    const res = await call('POST', `/users/${userId}/transactions/quick`, { text: '45k cơm tấm' });
+    expect(res.status).toBe(201);
+    expect(res.body.transaction).toMatchObject({ amount: 45_000, direction: 'EXPENSE', category: 'FOOD', description: 'cơm tấm' });
+    expect(res.body.budget).toMatchObject({ category: 'FOOD', status: 'WARNING', percentUsed: 90 });
+    expect(res.body.reply).toBe('Đã ghi 45.000đ vào ăn uống, hôm nay. Ăn uống đã dùng 90% hạn mức, còn 5.000đ.');
+
+    const list = await call('GET', `/users/${userId}/transactions?month=${res.body.month}`);
+    expect(list.status).toBe(200);
+    expect(list.body.transactions).toHaveLength(1);
+    expect(list.body.transactions[0].id).toBe(res.body.transaction.id);
+  });
+
+  it('ghi nhanh: 400 khi không có số tiền, 404 khi user không tồn tại', async () => {
+    const userId = await createUser('quick2@example.com');
+    const bad = await call('POST', `/users/${userId}/transactions/quick`, { text: 'cơm tấm' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toContain('Không tìm thấy số tiền');
+    const nobody = await call('POST', '/users/00000000-0000-0000-0000-000000000000/transactions/quick', { text: '45k cơm' });
+    expect(nobody.status).toBe(404);
+  });
+
+  it('sửa và xóa', async () => {
+    const userId = await createUser('edit@example.com');
+    const created = await call('POST', `/users/${userId}/transactions/quick`, { text: '45k cơm tấm 02/11' });
+    const id = created.body.transaction.id;
+
+    const patched = await call('PATCH', `/users/${userId}/transactions/${id}`, { amount: '50k', category: 'Đi lại' });
+    expect(patched.status).toBe(200);
+    expect(patched.body).toMatchObject({ id, amount: 50_000, category: 'TRANSPORT' });
+
+    expect((await call('PATCH', `/users/${userId}/transactions/${id}`, { amount: 'abc' })).status).toBe(400);
+    expect((await call('DELETE', `/users/${userId}/transactions/${id}`)).status).toBe(204);
+    expect((await call('DELETE', `/users/${userId}/transactions/${id}`)).status).toBe(404);
+    expect((await call('GET', `/users/${userId}/transactions?month=2026-11`)).body.transactions).toEqual([]);
+  });
+
+  it('không sửa được giao dịch của user khác', async () => {
+    const a = await createUser('a@example.com');
+    const b = await createUser('b@example.com');
+    const created = await call('POST', `/users/${a}/transactions/quick`, { text: '45k cơm' });
+    const res = await call('PATCH', `/users/${b}/transactions/${created.body.transaction.id}`, { amount: 1 });
+    expect(res.status).toBe(404);
   });
 });

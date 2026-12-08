@@ -5,9 +5,12 @@ interface JsonResponse {
   status(code: number): { json(body: unknown): void };
 }
 import { EmailTakenError } from '../data/user.store';
+import { InvalidCredentialsError } from '../logic/auth.service';
 import { BudgetValidationError } from '../logic/budget.service';
 import { MonthKeyError } from '../logic/month.util';
 import { MoneyOverflowError } from '../logic/money.util';
+import { QuickEntryError } from '../logic/quick-entry';
+import { TransactionNotFoundError, TransactionValidationError } from '../logic/transaction.service';
 import { UserNotFoundError, UserValidationError } from '../logic/user.service';
 
 /** Bảng ánh xạ lỗi nghiệp vụ -> mã HTTP. Lớp logic không cần biết gì về HTTP. */
@@ -16,7 +19,11 @@ const STATUS_BY_ERROR: [new (...args: never[]) => Error, HttpStatus][] = [
   [UserValidationError, HttpStatus.BAD_REQUEST],
   [MonthKeyError, HttpStatus.BAD_REQUEST],
   [UserNotFoundError, HttpStatus.NOT_FOUND],
+  [TransactionNotFoundError, HttpStatus.NOT_FOUND],
+  [TransactionValidationError, HttpStatus.BAD_REQUEST],
+  [QuickEntryError, HttpStatus.BAD_REQUEST],
   [EmailTakenError, HttpStatus.CONFLICT],
+  [InvalidCredentialsError, HttpStatus.UNAUTHORIZED],
   [MoneyOverflowError, HttpStatus.UNPROCESSABLE_ENTITY],
 ];
 
