@@ -51,14 +51,14 @@ describe('TransactionService.quickAdd', () => {
 describe('TransactionService.list / update / remove', () => {
   it('liệt kê theo tháng, mới nhất trước, có gợi ý nhóm cho khoản chưa phân loại', async () => {
     const { service } = await setup();
-    await service.quickAdd(U1, '45k mì cay 01/11', 'chưa phân loại', NOW);
+    await service.quickAdd(U1, '45k bò né 01/11', 'chưa phân loại', NOW);
     await service.quickAdd(U1, '35k cơm 02/11', 'chưa phân loại', NOW);
     await service.quickAdd(U1, '99k phim 15/10', undefined, NOW); // tháng 10
 
     const list = await service.list(U1, '2026-11');
     expect(list.map((t) => [t.description, t.category, t.suggestedCategory])).toEqual([
       ['cơm', 'UNCATEGORIZED', 'FOOD'],
-      ['mì cay', 'UNCATEGORIZED', null],
+      ['bò né', 'UNCATEGORIZED', null],
     ]);
   });
 

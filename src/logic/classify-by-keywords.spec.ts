@@ -21,11 +21,28 @@ describe('classifyByDescription', () => {
     ['Đơn hàng Shopee', 'SHOPPING'],
     ['Chuyển khoản lương T10', 'SALARY'], // SALARY phải thắng TRANSFER
     ['CK cho mẹ', 'TRANSFER'],
+    // Món ăn bổ sung
+    ['ăn hủ tiếu', 'FOOD'],
+    ['Hủ tíu Nam Vang', 'FOOD'],
+    ['Mì Quảng', 'FOOD'],
+    ['Bánh xèo', 'FOOD'],
+    ['Xôi sáng', 'FOOD'],
+    ['Đồ ăn vặt', 'FOOD'],
+    ['Đi nhậu với team', 'FOOD'],
+    ['Trà đá', 'FOOD'],
+    ['Katinat', 'FOOD'],
+    // Không được bắt nhầm sang FOOD
+    ['Tiền nước tháng 12', 'BILLS'],
+    ['Trả nợ Minh', 'TRANSFER'],
+    ['Chuyển tiền cho An', 'TRANSFER'],
   ])('%p -> %s', (desc, expected) => {
     expect(classifyByDescription(desc)).toBe(expected);
   });
 
   it.each([
+    ['Kem chống nắng'], // "kem" đứng một mình không phải đồ ăn
+    ['Mua nệm'], // "nem" (nệm) không phải nem rán
+    ['Mĩ phẩm'], // "mi" không phải mì
     ['Phòng gym'], // "phong" không được khớp nhầm "pho"
     ['Combo quà tặng'], // "combo" không được khớp nhầm "com"
     ['abc xyz'],

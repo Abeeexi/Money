@@ -425,7 +425,7 @@ describe('Trang dashboard (file tĩnh)', () => {
     const res = await fetch(`${root()}/`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/html');
-    expect(await res.text()).toContain('<title>Sổ tiền tháng này</title>');
+    expect(await res.text()).toContain('<title>Sổ tiền</title>');
   });
 
   it.each([['/dashboard.js', 'javascript'], ['/dashboard.css', 'text/css']])('GET %s', async (path, type) => {

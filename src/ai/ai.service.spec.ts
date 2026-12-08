@@ -52,7 +52,7 @@ async function setup(provider: AiProvider, options: Partial<AiOptions> = {}) {
   add(1_500_000, 'FOOD', 'Đi chợ', 2);
   add(400_000, 'UNCATEGORIZED', 'Cơm tấm', 3); // rule từ khóa bắt được ("com")
   add(600_000, 'UNCATEGORIZED', 'Bún đậu mắm tôm Hàng Khay', 4); // rule bắt được ("bun")
-  add(300_000, 'UNCATEGORIZED', 'Mì cay 7 cấp độ', 5); // chỉ AI đoán được
+  add(300_000, 'UNCATEGORIZED', 'Bò né 3 Ngon', 5); // chỉ AI đoán được
   add(250_000, 'UNCATEGORIZED', 'Quà sinh nhật bạn', 6); // AI cũng không chắc
   await budgets.upsert(USER_ID, { category: 'FOOD', monthlyLimit: 2_500_000 });
 
@@ -66,7 +66,7 @@ afterAll(() => jest.restoreAllMocks());
 
 describe('AiService.generateMonthlyInsights', () => {
   it('AI phân loại phần rule bỏ sót, rồi sinh nhận xét từ model', async () => {
-    const provider = new ScriptedProvider(classifyBy({ 'Mì cay 7 cấp độ': 'FOOD' }));
+    const provider = new ScriptedProvider(classifyBy({ 'Bò né 3 Ngon': 'FOOD' }));
     const { service } = await setup(provider);
 
     const r = await service.generateMonthlyInsights(USER_ID, '2026-11');
@@ -74,7 +74,7 @@ describe('AiService.generateMonthlyInsights', () => {
     // Chỉ 2 giao dịch rule không bắt được mới được gửi cho AI
     const classifyPrompt = provider.prompts.find((p) => p.task === 'classify');
     expect((classifyPrompt?.input as ClassificationItem[]).map((i) => i.description)).toEqual([
-      'Mì cay 7 cấp độ',
+      'Bò né 3 Ngon',
       'Quà sinh nhật bạn',
     ]);
     expect(r.report.summary.expenseByCategory).toEqual({ FOOD: 2_800_000, UNCATEGORIZED: 250_000 });

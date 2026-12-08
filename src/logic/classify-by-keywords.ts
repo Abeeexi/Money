@@ -22,6 +22,18 @@ export const KEYWORD_RULES: KeywordRule[] = [
       'banh mi', 'tra sua', 'cafe', 'ca phe', 'coffee', 'highlands', 'starbucks', 'phuc long',
       'an sang', 'an trua', 'an toi', 'nha hang', 'an lau', 'quan lau', 'kfc', 'lotteria',
       'jollibee', 'mcdonald', 'di cho', 'bach hoa xanh', 'winmart',
+      // Món ăn phổ biến. Tránh từ đứng một mình dễ bắt nhầm: "mi" (mĩ phẩm), "nem" (nệm),
+      // "kem" (kem chống nắng), "lau" (lau nhà), "tra" (trả nợ), "nuoc" (tiền nước), "an" (tên An).
+      'hu tieu', 'hu tiu', 'mi quang', 'mi tom', 'mi y', 'mi cay', 'mi tron', 'banh canh',
+      'banh xeo', 'banh cuon', 'banh trang', 'banh bao', 'banh ngot', 'banh kem', 'banh flan',
+      'chao', 'xoi', 'bo kho', 'bit tet', 'bo bit tet', 'goi cuon', 'nem nuong', 'nem ran',
+      'nem chua', 'cha gio', 'bot chien', 'ca vien', 'quan oc', 'an oc', 'lau thai', 'lau de',
+      'lau nuong', 'nuong', 'ga ran', 'ga nuong', 'pizza', 'sushi', 'buffet', 'burger',
+      'hamburger', 'tokbokki', 'kimbap', 'dimsum', 'an vat', 'do an', 'thuc an', 'an uong',
+      'an chieu', 'an dem', 'an khuya', 'nhau', 'bia hoi', 'bia tuoi', 'an che', 'che thai',
+      'kem tuoi', 'an kem', 'sinh to', 'nuoc ep', 'nuoc mia', 'tra da', 'tra chanh', 'tra dao',
+      'the coffee house', 'katinat', 'cong ca phe', 'trung nguyen', 'gong cha', 'tocotoco',
+      'mixue', 'pizza hut', 'texas chicken', 'popeyes',
     ],
   },
   {
