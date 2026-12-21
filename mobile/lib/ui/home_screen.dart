@@ -5,6 +5,7 @@ import '../api/models.dart';
 import '../auth/auth_controller.dart';
 import '../format.dart';
 import 'quick_add_sheet.dart';
+import 'settings_screen.dart';
 import 'theme.dart';
 import 'transaction_sheet.dart';
 
@@ -65,18 +66,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
   }
 
-  Future<void> _openQuickAdd() async {
+  Future<void> _openQuickAdd({String? category}) async {
     final result = await showModalBottomSheet<QuickAddResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Colors.white,
-      builder: (_) => QuickAddSheet(api: _api, userId: _user.id),
+      builder: (_) => QuickAddSheet(api: _api, userId: _user.id, initialCategory: category),
     );
     if (result == null || !mounted) return;
     if (result.month != _month) _month = result.month;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.reply)));
     await _load();
+  }
+
+  Future<void> _openSettings() async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => SettingsScreen(auth: widget.auth)),
+    );
+    if (saved == true && mounted) await _load();
   }
 
   Future<void> _openTransaction(Transaction t) async {
@@ -110,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final dashboard = _dashboard;
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openQuickAdd,
+        onPressed: () => _openQuickAdd(),
         icon: const Icon(Icons.add),
         label: const Text('Ghi khoản', style: TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: AppColors.primary,
@@ -127,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 month: _month,
                 onPrev: () => _changeMonth(-1),
                 onNext: () => _changeMonth(1),
+                onSettings: _openSettings,
                 onSignOut: _confirmSignOut,
               ),
               const SizedBox(height: 12),
@@ -137,7 +147,14 @@ class _HomeScreenState extends State<HomeScreen> {
               else if (dashboard != null) ...[
                 if (_loading) const LinearProgressIndicator(minHeight: 3),
                 if (_error != null) _ErrorCard(message: _error!, onRetry: _load),
-                _HeroCard(dashboard: dashboard, name: _user.name, month: _month),
+                _HeroCard(
+                  dashboard: dashboard,
+                  name: _user.name,
+                  month: _month,
+                  hasGoal: _user.monthlySavingGoal != null,
+                  onSaving: () => _openQuickAdd(category: 'SAVING'),
+                  onSettings: _openSettings,
+                ),
                 const SizedBox(height: 16),
                 _AssistantCard(dashboard: dashboard),
                 if (dashboard.breakdown.isNotEmpty) ...[
@@ -165,6 +182,7 @@ class _TopBar extends StatelessWidget {
     required this.month,
     required this.onPrev,
     required this.onNext,
+    required this.onSettings,
     required this.onSignOut,
   });
 
@@ -172,6 +190,7 @@ class _TopBar extends StatelessWidget {
   final String month;
   final VoidCallback onPrev;
   final VoidCallback onNext;
+  final VoidCallback onSettings;
   final VoidCallback onSignOut;
 
   @override
@@ -202,6 +221,7 @@ class _TopBar extends StatelessWidget {
             ],
           ),
         ),
+        IconButton(tooltip: 'Cài đặt', onPressed: onSettings, icon: const Icon(Icons.settings_outlined, color: AppColors.ink2)),
         IconButton(tooltip: 'Đăng xuất', onPressed: onSignOut, icon: const Icon(Icons.logout, color: AppColors.ink2)),
       ],
     );
@@ -209,17 +229,28 @@ class _TopBar extends StatelessWidget {
 }
 
 class _HeroCard extends StatelessWidget {
-  const _HeroCard({required this.dashboard, required this.name, required this.month});
+  const _HeroCard({
+    required this.dashboard,
+    required this.name,
+    required this.month,
+    required this.hasGoal,
+    required this.onSaving,
+    required this.onSettings,
+  });
 
   final Dashboard dashboard;
   final String? name;
   final String month;
+  final bool hasGoal;
+  final VoidCallback onSaving;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     final net = dashboard.net;
     final negative = (net?.amount ?? 0) < 0;
     final goal = dashboard.savingGoal;
+    final saved = dashboard.saved;
     final monthText = monthTitle(month).toLowerCase();
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
@@ -262,6 +293,10 @@ class _HeroCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (saved != null && saved.amount > 0) ...[
+              const SizedBox(height: 10),
+              _Flow(icon: Icons.savings, label: 'Để dành', value: saved.display, iconColor: const Color(0xFFD99A00)),
+            ],
             if (goal != null) ...[
               const SizedBox(height: 16),
               Row(
@@ -284,8 +319,56 @@ class _HeroCard extends StatelessWidget {
                   color: AppColors.sun,
                 ),
               ),
+              if (goal.estimated)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Ước tính từ tiền vào − chi. Ghi khoản để dành để theo dõi chính xác.',
+                      style: TextStyle(fontSize: 12.5, color: Color(0xE6FFFFFF))),
+                ),
             ],
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _HeroButton(icon: Icons.savings_outlined, label: 'Ghi khoản để dành', onTap: onSaving, filled: true),
+                _HeroButton(icon: Icons.flag_outlined, label: hasGoal ? 'Sửa mục tiêu' : 'Đặt mục tiêu', onTap: onSettings),
+              ],
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroButton extends StatelessWidget {
+  const _HeroButton({required this.icon, required this.label, required this.onTap, this.filled = false});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = filled ? AppColors.primaryStrong : Colors.white;
+    return Material(
+      color: filled ? Colors.white : const Color(0x2EFFFFFF),
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
+            ],
+          ),
         ),
       ),
     );

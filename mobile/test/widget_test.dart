@@ -74,4 +74,40 @@ void main() {
       expect(t.isIncome, isFalse);
     });
   });
+
+  group('Dashboard: để dành', () {
+    Map<String, dynamic> money(int a) => {'amount': a, 'display': formatVnd(a)};
+
+    test('đọc khoản để dành và cờ ước tính của mục tiêu', () {
+      final d = Dashboard.fromJson({
+        'month': '2026-12',
+        'cards': [
+          {'type': 'summary', 'income': money(15000000), 'expense': money(45000), 'saved': money(2500000), 'net': money(12455000)},
+          {
+            'type': 'saving_goal',
+            'target': money(3000000),
+            'saved': money(2500000),
+            'progress': 83,
+            'achieved': false,
+            'estimated': false,
+          },
+        ],
+      });
+      expect(d.saved?.amount, 2500000);
+      expect(d.savingGoal?.estimated, isFalse);
+      expect(d.savingGoal?.progress, 83);
+    });
+
+    test('server cũ không có trường mới -> không lỗi', () {
+      final d = Dashboard.fromJson({
+        'month': '2026-12',
+        'cards': [
+          {'type': 'summary', 'income': money(0), 'expense': money(0), 'net': money(0)},
+          {'type': 'saving_goal', 'target': money(1000000), 'saved': money(0), 'progress': 0, 'achieved': false},
+        ],
+      });
+      expect(d.saved, isNull);
+      expect(d.savingGoal?.estimated, isFalse);
+    });
+  });
 }

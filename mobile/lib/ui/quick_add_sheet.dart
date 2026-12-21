@@ -16,10 +16,13 @@ class QuickAddResult {
 
 /// Bảng ghi nhanh trượt từ dưới lên: gõ như nhắn tin, chọn nhóm nếu muốn.
 class QuickAddSheet extends StatefulWidget {
-  const QuickAddSheet({super.key, required this.api, required this.userId});
+  const QuickAddSheet({super.key, required this.api, required this.userId, this.initialCategory});
 
   final ApiClient api;
   final String userId;
+
+  /// Nhóm chọn sẵn, vd 'SAVING' khi bấm "Ghi khoản để dành".
+  final String? initialCategory;
 
   @override
   State<QuickAddSheet> createState() => _QuickAddSheetState();
@@ -27,11 +30,13 @@ class QuickAddSheet extends StatefulWidget {
 
 class _QuickAddSheetState extends State<QuickAddSheet> {
   final _text = TextEditingController();
-  String? _category; // null = để app tự đoán
+  late String? _category = widget.initialCategory; // null = để app tự đoán
   bool _busy = false;
   String? _error;
 
-  static const _chips = ['FOOD', 'TRANSPORT', 'SHOPPING', 'BILLS', 'SALARY'];
+  static const _chips = ['FOOD', 'TRANSPORT', 'SHOPPING', 'BILLS', 'SALARY', 'SAVING'];
+
+  bool get _saving => _category == 'SAVING';
 
   @override
   void dispose() {
@@ -68,17 +73,21 @@ class _QuickAddSheetState extends State<QuickAddSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Ghi nhanh một khoản', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(_saving ? 'Ghi khoản để dành' : 'Ghi nhanh một khoản',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          const Text('Gõ như nhắn tin: 45k cơm trưa, 5tr lương, 200k tiền điện hôm qua',
-              style: TextStyle(color: AppColors.ink2)),
+          Text(
+              _saving
+                  ? 'Gõ số tiền đã để riêng ra, vd: 500k, bỏ heo 200k, gửi tiết kiệm 2tr'
+                  : 'Gõ như nhắn tin: 45k cơm trưa, 5tr lương, 200k tiền điện hôm qua',
+              style: const TextStyle(color: AppColors.ink2)),
           const SizedBox(height: 14),
           TextField(
             controller: _text,
             autofocus: true,
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _send(),
-            decoration: const InputDecoration(hintText: 'Vd: 45k cơm tấm'),
+            decoration: InputDecoration(hintText: _saving ? 'Vd: 500k' : 'Vd: 45k cơm tấm'),
           ),
           const SizedBox(height: 12),
           Wrap(

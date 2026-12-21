@@ -67,6 +67,7 @@ class CategoryStyle {
     'EDUCATION': CategoryStyle('Học tập', Color(0xFF4C6EF5), Icons.menu_book),
     'TRANSFER': CategoryStyle('Chuyển khoản', Color(0xFF12B886), Icons.swap_horiz),
     'SALARY': CategoryStyle('Lương, thu nhập', Color(0xFF2FB344), Icons.payments),
+    'SAVING': CategoryStyle('Để dành', Color(0xFFD99A00), Icons.savings),
     'OTHER': CategoryStyle('Khác', Color(0xFF868E96), Icons.more_horiz),
     'UNCATEGORIZED': CategoryStyle('Chưa phân loại', Color(0xFFADB5BD), Icons.help_outline),
   };

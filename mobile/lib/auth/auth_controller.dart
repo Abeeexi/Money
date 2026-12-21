@@ -54,6 +54,15 @@ class AuthController extends ChangeNotifier {
     await _start(await api.post('/auth/register', body));
   }
 
+  /// Sửa hồ sơ (tên, kiểu người dùng, thu nhập, mục tiêu để dành). Gửi null để xóa một giá trị.
+  Future<void> updateProfile(Map<String, Object?> patch) async {
+    final current = user;
+    if (current == null) return;
+    final data = await api.patch('/users/${current.id}/profile', patch) as Map<String, dynamic>;
+    user = AppUser.fromJson(data);
+    notifyListeners();
+  }
+
   Future<void> signOut({String? message}) async {
     api.token = null;
     user = null;

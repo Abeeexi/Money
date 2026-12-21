@@ -133,6 +133,9 @@ class Dashboard {
   Money? get expense => _summary == null ? null : Money.fromJson(_summary!['expense']);
   Money? get net => _summary == null ? null : Money.fromJson(_summary!['net']);
 
+  /// Tổng khoản để dành trong tháng (server cũ không có trường này -> null).
+  Money? get saved => _summary?['saved'] == null ? null : Money.fromJson(_summary!['saved']);
+
   String? get headline => _cards['headline']?['text'] as String?;
   List<String> get insights => _strings(_cards['headline']?['insights']);
   List<String> get recommendations => _strings(_cards['recommendations']?['items']);
@@ -157,10 +160,14 @@ class SavingGoal {
       : target = Money.fromJson(j['target']),
         saved = Money.fromJson(j['saved']),
         progress = _int(j['progress']),
-        achieved = j['achieved'] as bool;
+        achieved = j['achieved'] as bool,
+        estimated = j['estimated'] as bool? ?? false;
 
   final Money target;
   final Money saved;
   final int progress;
   final bool achieved;
+
+  /// true = chưa ghi khoản để dành, số "saved" đang ước tính bằng tiền vào - chi.
+  final bool estimated;
 }
