@@ -39,6 +39,7 @@ enum Category {
   EDUCATION // học tập
   TRANSFER // chuyển khoản cá nhân
   SALARY // lương, thu nhập
+  SAVING // để dành: bỏ heo, gửi tiết kiệm (không tính là chi tiêu)
   OTHER // đã biết nhưng không thuộc nhóm nào
   UNCATEGORIZED // chưa phân loại, chờ logic/ai xử lý
 }

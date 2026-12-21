@@ -22,7 +22,9 @@ export interface MonthlySummary {
   month: MonthKey;
   totalExpense: number;
   totalIncome: number;
-  /** Thu - chi, có thể âm. */
+  /** Tổng các khoản để dành (nhóm SAVING). Không nằm trong totalExpense. */
+  totalSaved: number;
+  /** Thu - chi - để dành (tiền còn lại), có thể âm. */
   net: number;
   /** Tổng CHI theo category (chỉ category có phát sinh). */
   expenseByCategory: Partial<Record<Category, number>>;

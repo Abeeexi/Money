@@ -87,4 +87,28 @@ describe('generateRuleInsights', () => {
     expect(r.insights).toEqual(['Thêm giao dịch để nhận phân tích chi tiêu.']);
     expect(r.recommendations).toEqual([PERSONA_TIPS.STUDENT.SAVING]);
   });
+
+  it('có ghi khoản để dành: nhận xét theo số đã để dành thật, không ước tính', () => {
+    const ctx = studentContext();
+    const r = generateRuleInsights({ ...ctx, summary: { ...ctx.summary, totalSaved: 400_000, net: ctx.summary.net - 400_000 } });
+    expect(r.insights).toContain('Bạn đã để dành 400.000đ, còn thiếu 600.000đ để đạt mục tiêu 1.000.000đ.');
+  });
+
+  it('đầu tháng chỉ có thu nhập khai trong hồ sơ, chưa ghi gì: không báo nhầm "đã đạt mục tiêu"', () => {
+    const ctx = studentContext();
+    const r = generateRuleInsights({
+      ...ctx,
+      summary: { ...ctx.summary, totalIncome: 0, totalExpense: 45_000, net: -45_000, expenseByCategory: { FOOD: 45_000 }, transactionCount: 1 },
+    });
+    expect(r.insights.join(' ')).not.toContain('mục tiêu');
+  });
+
+  it('chưa biết thu nhập nhưng có ghi khoản để dành vẫn nhận xét được mục tiêu', () => {
+    const ctx = studentContext({ monthlyIncome: null });
+    const r = generateRuleInsights({
+      ...ctx,
+      summary: { ...ctx.summary, totalIncome: 0, totalSaved: 1_000_000 },
+    });
+    expect(r.insights).toContain('Bạn đã để dành 1.000.000đ, đạt mục tiêu tiết kiệm 1.000.000đ.');
+  });
 });

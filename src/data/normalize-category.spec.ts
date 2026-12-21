@@ -14,6 +14,9 @@ describe('normalizeCategory', () => {
     ['Lương', 'SALARY'],
     ['Học phí', 'EDUCATION'],
     ['Khác', 'OTHER'],
+    ['Để dành', 'SAVING'],
+    ['Tiết kiệm', 'SAVING'],
+    ['saving', 'SAVING'],
     ['uncategorized', 'UNCATEGORIZED'],
   ])('%p -> %s', (input, expected) => {
     expect(normalizeCategory(input)).toBe(expected);

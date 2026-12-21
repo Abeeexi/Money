@@ -27,6 +27,7 @@ describe('renderDashboard', () => {
       title: 'Tổng quan tháng',
       income: { amount: 5_000_000, display: '5.000.000đ' },
       expense: { amount: 4_300_000, display: '4.300.000đ' },
+      saved: { amount: 0, display: '0đ' },
       net: { amount: 700_000, display: '700.000đ' },
       spentPercentOfIncome: 86,
     });
@@ -69,8 +70,27 @@ describe('renderDashboard', () => {
       percent: 70,
       progress: 70,
       achieved: false,
+      estimated: true,
       tone: 'warning',
     });
+  });
+
+  it('thẻ mục tiêu tiết kiệm: có ghi khoản để dành thì tính theo các khoản đó, không ước tính nữa', () => {
+    const base = presentationInput().insight.report.summary;
+    const withSaving = renderDashboard(
+      presentationInput({ summary: { ...base, totalSaved: 1_200_000, net: base.net - 1_200_000 } }),
+    ).find((c) => c.type === 'saving_goal');
+    expect(withSaving).toMatchObject({
+      saved: { amount: 1_200_000 },
+      percent: 120,
+      progress: 100,
+      achieved: true,
+      estimated: false,
+    });
+  });
+
+  it('không có thẻ mục tiêu khi chưa đặt mục tiêu', () => {
+    expect(renderDashboard(presentationInput({ monthlySavingGoal: null })).map((c) => c.type)).not.toContain('saving_goal');
   });
 
   it('đạt mục tiêu tiết kiệm -> achieved, tone ok, progress chặn 100', () => {
@@ -86,11 +106,15 @@ describe('renderDashboard', () => {
     expect(t).toEqual(['headline', 'breakdown', 'summary', 'recommendations']);
   });
 
-  it('không biết thu nhập -> spentPercentOfIncome null, không có thẻ tiết kiệm', () => {
+  it('không biết thu nhập -> spentPercentOfIncome null; thẻ tiết kiệm vẫn hiện 0đ để người dùng ghi khoản để dành', () => {
     const base = presentationInput().insight.report.summary;
     const out = renderDashboard(presentationInput({ monthlyIncome: null, summary: { ...base, totalIncome: 0 } }));
     expect(out.find((c) => c.type === 'summary')).toMatchObject({ spentPercentOfIncome: null });
-    expect(out.some((c) => c.type === 'saving_goal')).toBe(false);
+    expect(out.find((c) => c.type === 'saving_goal')).toMatchObject({
+      saved: { amount: 0 },
+      achieved: false,
+      estimated: false,
+    });
   });
 
   it('tháng trống: tone neutral, không có thẻ "tiền đi đâu"', () => {

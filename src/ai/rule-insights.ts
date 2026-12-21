@@ -4,6 +4,7 @@ import { formatVnd, percentOf } from './format';
 import { CATEGORY_LABEL } from './labels';
 import { PERSONA_TIPS } from './persona-tips';
 import { INSIGHT_LIMITS } from './prompts';
+import { savedThisMonth } from '../logic/saving';
 
 // Sinh nhận xét bằng rule, không gọi model. Dùng cho: (1) MockAiProvider, (2) fallback khi AI lỗi.
 // Mọi câu đều dựa trên số liệu thật của user + persona, không có câu chung chung.
@@ -70,12 +71,23 @@ export function buildInsights(ctx: InsightContext): string[] {
   const income = referenceIncome(ctx);
   if (income > 0) {
     out.push(`Bạn đã chi ${percentOf(summary.totalExpense, income)}% thu nhập ${formatVnd(income)}.`);
-    if (ctx.monthlySavingGoal) {
-      const saved = income - summary.totalExpense;
+  }
+
+  const goal = ctx.monthlySavingGoal;
+  const saved = goal ? savedThisMonth(summary) : null;
+  // Chỉ nhắc mục tiêu khi có số liệu (đã ghi để dành hoặc đã có tiền vào), tránh nói "để dành 0đ" vô căn cứ
+  if (goal && saved && (saved.amount > 0 || saved.estimated)) {
+    if (saved.estimated) {
       out.push(
-        saved >= ctx.monthlySavingGoal
-          ? `Bạn để dành được ${formatVnd(saved)}, đạt mục tiêu tiết kiệm ${formatVnd(ctx.monthlySavingGoal)}.`
-          : `Còn thiếu ${formatVnd(ctx.monthlySavingGoal - Math.max(saved, 0))} để đạt mục tiêu tiết kiệm ${formatVnd(ctx.monthlySavingGoal)}.`,
+        saved.amount >= goal
+          ? `Bạn để dành được ${formatVnd(saved.amount)}, đạt mục tiêu tiết kiệm ${formatVnd(goal)}.`
+          : `Còn thiếu ${formatVnd(goal - saved.amount)} để đạt mục tiêu tiết kiệm ${formatVnd(goal)}.`,
+      );
+    } else {
+      out.push(
+        saved.amount >= goal
+          ? `Bạn đã để dành ${formatVnd(saved.amount)}, đạt mục tiêu tiết kiệm ${formatVnd(goal)}.`
+          : `Bạn đã để dành ${formatVnd(saved.amount)}, còn thiếu ${formatVnd(goal - saved.amount)} để đạt mục tiêu ${formatVnd(goal)}.`,
       );
     }
   }

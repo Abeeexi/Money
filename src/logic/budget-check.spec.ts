@@ -28,6 +28,7 @@ describe('checkBudgets', () => {
     month: '2026-11',
     totalExpense: 0,
     totalIncome: 0,
+    totalSaved: 0,
     net: 0,
     expenseByCategory: { FOOD: 2_400_000, TRANSPORT: 900_000, SHOPPING: 1_000_000, BILLS: 200_000 },
     transactionCount: 0,

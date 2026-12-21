@@ -145,6 +145,60 @@ describe('/api/users', () => {
   });
 });
 
+describe('PATCH /api/users/:id/profile', () => {
+  it('đặt mục tiêu để dành sau khi đăng ký, sửa từng trường, gửi null để xóa', async () => {
+    const id = await createUser();
+    let res = await call('PATCH', `/users/${id}/profile`, { monthlySavingGoal: 2_000_000 });
+    expect(res.status).toBe(200);
+    expect(res.body.profile).toEqual({ persona: 'STUDENT', monthlyIncome: 5_000_000, monthlySavingGoal: 2_000_000 });
+
+    res = await call('PATCH', `/users/${id}/profile`, { name: ' Bình ', persona: 'tiết kiệm', monthlyIncome: null });
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('Bình');
+    expect(res.body.profile).toEqual({ persona: 'SAVER', monthlyIncome: null, monthlySavingGoal: 2_000_000 });
+    expect((await call('GET', `/users/${id}`)).body.profile.monthlySavingGoal).toBe(2_000_000);
+  });
+
+  it('400 khi dữ liệu sai hoặc không có gì để sửa', async () => {
+    const id = await createUser();
+    const bad = await call('PATCH', `/users/${id}/profile`, { monthlySavingGoal: -1, persona: 'phi hành gia' });
+    expect(bad.status).toBe(400);
+    expect(bad.body.message).toContain('monthlySavingGoal');
+    expect(bad.body.message).toContain('persona');
+    expect((await call('PATCH', `/users/${id}/profile`, {})).status).toBe(400);
+  });
+
+  it('403 khi sửa hồ sơ người khác, 401 khi chưa đăng nhập', async () => {
+    const a = await createUser('a@example.com');
+    const b = await createUser('b@example.com');
+    expect((await call('PATCH', `/users/${b}/profile`, { monthlySavingGoal: 1 }, tokens.get(a))).status).toBe(403);
+    expect((await call('PATCH', `/users/${b}/profile`, { monthlySavingGoal: 1 }, null)).status).toBe(401);
+  });
+
+  it('ghi "bỏ heo 2tr" -> khoản để dành, không vào chi tiêu, mục tiêu tính theo khoản này', async () => {
+    const id = await createUser();
+    await call('PATCH', `/users/${id}/profile`, { monthlySavingGoal: 3_000_000 });
+    const quick = await call('POST', `/users/${id}/transactions/quick`, { text: 'bỏ heo 2tr' });
+    expect(quick.status).toBe(201);
+    expect(quick.body.transaction).toMatchObject({ amount: 2_000_000, direction: 'EXPENSE', category: 'SAVING' });
+    expect(quick.body.budget).toBeNull();
+
+    const month = quick.body.month;
+    const report = await call('GET', `/users/${id}/reports/monthly?month=${month}`);
+    expect(report.body.summary).toMatchObject({ totalExpense: 0, totalSaved: 2_000_000, net: -2_000_000 });
+
+    const dash = await call('GET', `/users/${id}/insights/monthly/dashboard?month=${month}`);
+    const goal = dash.body.cards.find((c: { type: string }) => c.type === 'saving_goal');
+    expect(goal).toMatchObject({ saved: { amount: 2_000_000 }, target: { amount: 3_000_000 }, estimated: false, achieved: false });
+    expect(dash.body.cards.find((c: { type: string }) => c.type === 'breakdown')?.items ?? []).toEqual([]);
+  });
+
+  it('không đặt được ngân sách cho nhóm để dành', async () => {
+    const id = await createUser();
+    expect((await call('PUT', `/users/${id}/budgets/SAVING`, { monthlyLimit: 1_000_000 })).status).toBe(400);
+  });
+});
+
 describe('/api/auth', () => {
   it('đăng nhập đúng -> token dùng được; email không phân biệt hoa thường', async () => {
     const id = await createUser('login@example.com');
@@ -300,6 +354,7 @@ describe('GET /api/users/:id/reports/monthly', () => {
       month: '2026-11',
       totalExpense: 3_250_000,
       totalIncome: 12_000_000,
+      totalSaved: 0,
       net: 8_750_000,
       expenseByCategory: { FOOD: 2_200_000, TRANSPORT: 850_000, UNCATEGORIZED: 200_000 },
       transactionCount: 5,

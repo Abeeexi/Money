@@ -182,6 +182,18 @@ svg { display: block; }
 .flow.out .flow-icon { color: #f2711c; }
 .flow-label { display: block; font-size: 12px; opacity: .85; }
 .flow-value { display: block; font-weight: 800; font-size: 17px; }
+.flow.save .flow-icon { color: #d99a00; }
+.goal-note { margin: 6px 0 0; font-size: 12.5px; opacity: .9; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.hero-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px;
+  background: rgba(255, 255, 255, .95); color: #0b7a45; font-weight: 700; font-size: 14px;
+}
+.hero-btn svg { width: 17px; height: 17px; }
+.hero-btn.ghost { background: rgba(255, 255, 255, .18); color: #ffffff; }
+.settings-form { background: transparent; padding: 0; }
+.top-btn { display: inline-flex; align-items: center; gap: 6px; }
+.top-btn svg { width: 18px; height: 18px; }
 .hero-note {
   display: inline-flex; align-items: center; gap: 6px; margin-top: 14px;
   background: rgba(255, 255, 255, .95); color: #9a3412; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700;
@@ -394,7 +406,10 @@ details.more[open] summary::after { content: '−'; }
 @media (max-width: 480px) {
   .edit-form { grid-template-columns: 1fr; }
   .month-label { min-width: 0; }
-  .top-actions { width: 100%; justify-content: space-between; }
+  .top-actions { width: 100%; flex-wrap: nowrap; }
+  .top-actions .month-switch { margin-right: auto; }
+  .top-btn { width: 40px; padding: 0; justify-content: center; }
+  .top-btn span { display: none; }
   .card, .panel { padding: 16px; }
   .flow { padding: 10px; gap: 8px; }
   .flow-value { font-size: 15px; }

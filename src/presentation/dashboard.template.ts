@@ -32,6 +32,7 @@ function summaryCard(input: PresentationInput): SummaryCard {
     title: 'Tổng quan tháng',
     income: money(summary.totalIncome),
     expense: money(summary.totalExpense),
+    saved: money(summary.totalSaved),
     net: money(summary.net),
     spentPercentOfIncome: income > 0 ? percentOf(summary.totalExpense, income) : null,
   };
@@ -86,6 +87,7 @@ function savingGoalCard(input: PresentationInput): SavingGoalCard | null {
     percent: s.percent,
     progress: Math.min(s.percent, 100),
     achieved: s.achieved,
+    estimated: s.estimated,
     tone: s.achieved ? 'ok' : s.percent >= 50 ? 'warning' : 'danger',
   };
 }

@@ -18,10 +18,23 @@ describe('summarizeMonth', () => {
       month: '2026-11',
       totalExpense: 3_130_000,
       totalIncome: 15_000_000,
+      totalSaved: 0,
       net: 11_870_000,
       expenseByCategory: { FOOD: 100_000, HOUSING: 3_000_000, TRANSPORT: 30_000 },
       transactionCount: 5,
     });
+  });
+
+  it('khoản để dành không tính vào chi tiêu, nhưng trừ vào tiền còn lại', () => {
+    const s = summarizeMonth(
+      [...entries, entry(2_000_000, 'SAVING', '2026-11-06T09:00:00+07:00'), entry(500_000, 'SAVING', '2026-11-25T09:00:00+07:00')],
+      '2026-11',
+    );
+    expect(s.totalExpense).toBe(3_130_000);
+    expect(s.totalSaved).toBe(2_500_000);
+    expect(s.net).toBe(15_000_000 - 3_130_000 - 2_500_000);
+    expect(s.expenseByCategory).not.toHaveProperty('SAVING');
+    expect(s.transactionCount).toBe(7);
   });
 
   it('thu nhập không tính vào chi theo category', () => {

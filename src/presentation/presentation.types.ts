@@ -32,6 +32,8 @@ export interface SummaryCard {
   title: string;
   income: Money;
   expense: Money;
+  /** Tổng khoản để dành trong tháng (nhóm SAVING), không nằm trong expense. */
+  saved: Money;
   net: Money;
   /** % thu nhập đã chi; null nếu không biết thu nhập. */
   spentPercentOfIncome: number | null;
@@ -71,6 +73,8 @@ export interface SavingGoalCard {
   percent: number;
   progress: number;
   achieved: boolean;
+  /** true = chưa ghi khoản để dành nào, "saved" đang ước tính bằng thu - chi. */
+  estimated: boolean;
   tone: Tone;
 }
 

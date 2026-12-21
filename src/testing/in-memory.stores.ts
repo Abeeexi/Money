@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { BudgetStore, StoredBudget } from '../data/budget.store';
 import { TransactionPatch, TransactionRecord, TransactionStore } from '../data/transaction.store';
 import { Category, NormalizedTransaction } from '../data/transaction.types';
-import { EmailTakenError, NewUser, StoredUser, UserCredentials, UserStore } from '../data/user.store';
+import { EmailTakenError, NewUser, ProfilePatch, StoredUser, UserCredentials, UserStore } from '../data/user.store';
 
 export class InMemoryUserStore extends UserStore {
   users = new Map<string, StoredUser>();
@@ -30,6 +30,22 @@ export class InMemoryUserStore extends UserStore {
 
   async exists(id: string): Promise<boolean> {
     return this.users.has(id);
+  }
+
+  async updateProfile(id: string, patch: ProfilePatch): Promise<StoredUser | null> {
+    const user = this.users.get(id);
+    if (!user) return null;
+    const { name, ...profile } = patch;
+    const updated: StoredUser = {
+      ...user,
+      name: name !== undefined ? name : user.name,
+      profile: {
+        ...user.profile,
+        ...Object.fromEntries(Object.entries(profile).filter(([, v]) => v !== undefined)),
+      },
+    };
+    this.users.set(id, updated);
+    return updated;
   }
 }
 

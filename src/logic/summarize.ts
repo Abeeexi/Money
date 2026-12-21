@@ -8,6 +8,7 @@ export function summarizeMonth(entries: LedgerEntry[], month: MonthKey): Monthly
     month,
     totalExpense: 0,
     totalIncome: 0,
+    totalSaved: 0,
     net: 0,
     expenseByCategory: {},
     transactionCount: 0,
@@ -19,6 +20,9 @@ export function summarizeMonth(entries: LedgerEntry[], month: MonthKey): Monthly
 
     if (e.direction === 'INCOME') {
       summary.totalIncome = addMoney(summary.totalIncome, e.amount);
+    } else if (e.category === 'SAVING') {
+      // Để dành là chuyển tiền sang chỗ khác, không phải tiêu: không tính vào tổng chi
+      summary.totalSaved = addMoney(summary.totalSaved, e.amount);
     } else {
       summary.totalExpense = addMoney(summary.totalExpense, e.amount);
       summary.expenseByCategory[e.category] = addMoney(
@@ -28,6 +32,6 @@ export function summarizeMonth(entries: LedgerEntry[], month: MonthKey): Monthly
     }
   }
 
-  summary.net = summary.totalIncome - summary.totalExpense;
+  summary.net = summary.totalIncome - summary.totalExpense - summary.totalSaved;
   return summary;
 }

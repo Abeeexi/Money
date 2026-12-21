@@ -28,6 +28,7 @@ export function buildInsightPrompt(ctx: InsightContext): AiPrompt {
     mucTieuTietKiemThang: ctx.monthlySavingGoal,
     tongThu: ctx.summary.totalIncome,
     tongChi: ctx.summary.totalExpense,
+    tongDeDanh: ctx.summary.totalSaved,
     chenhLech: ctx.summary.net,
     chiTheoNhom: ctx.summary.expenseByCategory,
     nganSach: ctx.budgets.map((b) => ({

@@ -22,6 +22,14 @@ export interface StoredUser extends NewUser {
   id: string;
 }
 
+/** Các trường hồ sơ được sửa; trường không có (undefined) thì giữ nguyên, null = xóa giá trị. */
+export interface ProfilePatch {
+  name?: string | null;
+  persona?: Persona;
+  monthlyIncome?: number | null;
+  monthlySavingGoal?: number | null;
+}
+
 /** Email đã có người dùng. */
 export class EmailTakenError extends Error {}
 
@@ -39,6 +47,8 @@ export abstract class UserStore {
   abstract findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
   abstract findById(id: string): Promise<StoredUser | null>;
   abstract exists(id: string): Promise<boolean>;
+  /** Trả về user sau khi sửa, hoặc null nếu không tồn tại. */
+  abstract updateProfile(id: string, patch: ProfilePatch): Promise<StoredUser | null>;
 }
 
 const toBigIntOrNull = (n: number | null) => (n === null ? null : BigInt(n));
@@ -96,5 +106,21 @@ export class PrismaUserStore extends UserStore {
 
   async exists(id: string): Promise<boolean> {
     return (await this.prisma.user.count({ where: { id } })) > 0;
+  }
+
+  async updateProfile(id: string, patch: ProfilePatch): Promise<StoredUser | null> {
+    if (!(await this.exists(id))) return null;
+    const profile: Record<string, unknown> = {};
+    if (patch.persona !== undefined) profile.persona = patch.persona;
+    if (patch.monthlyIncome !== undefined) profile.monthlyIncome = toBigIntOrNull(patch.monthlyIncome);
+    if (patch.monthlySavingGoal !== undefined) profile.monthlySavingGoal = toBigIntOrNull(patch.monthlySavingGoal);
+    await this.prisma.user.update({
+      where: { id },
+      data: {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(Object.keys(profile).length > 0 ? { profile: { update: profile } } : {}),
+      },
+    });
+    return this.findById(id);
   }
 }

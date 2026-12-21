@@ -12,6 +12,8 @@ export const CATEGORIES = [
   'EDUCATION',
   'TRANSFER',
   'SALARY',
+  /** Khoản để dành (bỏ heo, gửi tiết kiệm): không tính là chi tiêu. */
+  'SAVING',
   'OTHER',
   'UNCATEGORIZED',
 ] as const;

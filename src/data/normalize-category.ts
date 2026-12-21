@@ -30,6 +30,9 @@ const ALIASES: Record<string, Category> = {
   'chuyen khoan': 'TRANSFER', 'chuyen tien': 'TRANSFER', 'transfer': 'TRANSFER',
   // SALARY
   'luong': 'SALARY', 'thu nhap': 'SALARY', 'salary': 'SALARY', 'income': 'SALARY',
+  // SAVING
+  'de danh': 'SAVING', 'tiet kiem': 'SAVING', 'bo heo': 'SAVING', 'gui tiet kiem': 'SAVING',
+  'saving': 'SAVING', 'savings': 'SAVING',
   // OTHER
   'khac': 'OTHER', 'other': 'OTHER', 'others': 'OTHER',
   // UNCATEGORIZED (chọn tường minh "chưa phân loại")

@@ -51,7 +51,7 @@ describe('BudgetService', () => {
     },
   );
 
-  it.each([['Lương'], ['SALARY'], ['nhãn lạ'], ['']])('từ chối category %p', async (cat) => {
+  it.each([['Lương'], ['SALARY'], ['Để dành'], ['SAVING'], ['nhãn lạ'], ['']])('từ chối category %p', async (cat) => {
     await expect(service.set(USER, cat, 1_000_000)).rejects.toThrow(BudgetValidationError);
   });
 

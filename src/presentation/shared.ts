@@ -2,6 +2,7 @@ import { formatVnd, percentOf } from '../ai/format';
 import { incomeForComparison } from '../ai/rule-insights';
 import { BudgetStatus } from '../logic/logic.types';
 import { Money, PresentationInput, Tone } from './presentation.types';
+import { savedThisMonth } from '../logic/saving';
 
 export const money = (amount: number): Money => ({ amount, display: formatVnd(amount) });
 
@@ -35,13 +36,23 @@ export interface SavingProgress {
   saved: number;
   percent: number;
   achieved: boolean;
+  /** true = chưa ghi khoản để dành, đang ước tính bằng thu - chi. */
+  estimated: boolean;
 }
 
-/** Tiến độ tiết kiệm; null nếu user chưa đặt mục tiêu hoặc không biết thu nhập. */
+/**
+ * Tiến độ tiết kiệm; null nếu user chưa đặt mục tiêu.
+ * Có ghi khoản để dành (nhóm SAVING) thì tính theo các khoản đó; chưa ghi thì ước tính = tiền vào - chi.
+ */
 export function savingProgress(input: PresentationInput): SavingProgress | null {
   const target = input.monthlySavingGoal;
-  const income = comparisonIncome(input);
-  if (!target || income <= 0) return null;
-  const saved = Math.max(income - input.insight.report.summary.totalExpense, 0);
-  return { target, saved, percent: percentOf(saved, target), achieved: saved >= target };
+  if (!target) return null;
+  const s = savedThisMonth(input.insight.report.summary);
+  return {
+    target,
+    saved: s.amount,
+    percent: percentOf(s.amount, target),
+    achieved: s.amount >= target,
+    estimated: s.estimated,
+  };
 }

@@ -12,6 +12,7 @@ export const CATEGORY_LABEL: Record<Category, string> = {
   EDUCATION: 'học tập',
   TRANSFER: 'chuyển khoản',
   SALARY: 'lương/thu nhập',
+  SAVING: 'để dành',
   OTHER: 'khác',
   UNCATEGORIZED: 'chưa phân loại',
 };

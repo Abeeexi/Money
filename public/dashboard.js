@@ -7,11 +7,12 @@
   const CATS = [
     ['FOOD', 'Ăn uống'], ['TRANSPORT', 'Đi lại'], ['SHOPPING', 'Mua sắm'], ['BILLS', 'Hóa đơn'],
     ['HOUSING', 'Nhà ở'], ['ENTERTAINMENT', 'Giải trí'], ['HEALTH', 'Sức khỏe'], ['EDUCATION', 'Học tập'],
-    ['TRANSFER', 'Chuyển khoản'], ['SALARY', 'Lương, thu nhập'], ['OTHER', 'Khác'], ['UNCATEGORIZED', 'Chưa phân loại'],
+    ['TRANSFER', 'Chuyển khoản'], ['SALARY', 'Lương, thu nhập'], ['SAVING', 'Để dành'], ['OTHER', 'Khác'],
+    ['UNCATEGORIZED', 'Chưa phân loại'],
   ];
   const LABEL = Object.fromEntries(CATS);
-  const BUDGETABLE = CATS.filter(([c]) => c !== 'SALARY' && c !== 'UNCATEGORIZED');
-  const CHIP_CATS = ['FOOD', 'TRANSPORT', 'SHOPPING', 'BILLS', 'SALARY'];
+  const BUDGETABLE = CATS.filter(([c]) => !['SALARY', 'SAVING', 'UNCATEGORIZED'].includes(c));
+  const CHIP_CATS = ['FOOD', 'TRANSPORT', 'SHOPPING', 'BILLS', 'SALARY', 'SAVING'];
   const PERSONA = { STUDENT: 'sinh viên', OFFICE_WORKER: 'dân công sở', SAVER: 'người tiết kiệm' };
   const PERSONA_ICON = { STUDENT: ['EDUCATION', 'Sinh viên'], OFFICE_WORKER: ['BILLS', 'Đi làm'], SAVER: ['SALARY', 'Tiết kiệm'] };
   /** Màu + icon riêng cho từng nhóm (giống các app ví / quản lý chi tiêu). */
@@ -19,7 +20,7 @@
     FOOD: ['#f2711c', 'food'], TRANSPORT: ['#1c7ed6', 'transport'], SHOPPING: ['#e64980', 'shopping'],
     BILLS: ['#7950f2', 'bills'], HOUSING: ['#e8890c', 'home'], ENTERTAINMENT: ['#15aabf', 'fun'],
     HEALTH: ['#fa5252', 'health'], EDUCATION: ['#4c6ef5', 'book'], TRANSFER: ['#12b886', 'transfer'],
-    SALARY: ['#2fb344', 'coin'], OTHER: ['#868e96', 'dots'], UNCATEGORIZED: ['#adb5bd', 'question'],
+    SALARY: ['#2fb344', 'coin'], SAVING: ['#d99a00', 'piggy'], OTHER: ['#868e96', 'dots'], UNCATEGORIZED: ['#adb5bd', 'question'],
   };
   const STATUS = {
     EXCEEDED: { text: 'đã vượt', tone: 'danger', icon: 'warn' },
@@ -83,6 +84,8 @@
     transfer: '<path d="M4 8h15l-3-3M20 16H5l3 3"/>',
     coin: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.3c-.4-.8-1.3-1.3-2.5-1.3-1.5 0-2.5.8-2.5 1.9 0 2.7 5 1.4 5 4.1 0 1.1-1 2-2.5 2-1.3 0-2.2-.6-2.6-1.5M12 6.5V8M12 16v1.5"/>',
     dots: '<path d="M6 12h.01M12 12h.01M18 12h.01"/>',
+    piggy: '<path d="M19 11c0-3.3-3.1-6-7-6-1 0-2 .2-2.8.5L7 4v2.6A5.8 5.8 0 0 0 5.2 9H3v4h2.2c.5 1.2 1.4 2.2 2.8 2.9V19h3v-2h2v2h3v-3.1c1.8-1 3-2.8 3-4.9z"/><path d="M15.5 10h.01"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     question: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4M12 16.8h.01"/>',
   };
   function icon(name) {
@@ -307,6 +310,7 @@
     try { localStorage.removeItem(TOKEN_KEY); } catch (_) { /* bỏ qua */ }
     state.token = state.userId = state.user = null;
     state.editing = null;
+    state.settingsOpen = false;
     history.replaceState(null, '', location.pathname);
     renderWelcome(message);
   }
@@ -361,12 +365,18 @@
       h('p', { class: 'hero-amount num' }, summary ? summary.net.display : '0đ'),
       h('div', { class: 'hero-flows' },
         flow('in', 'down', 'Tiền vào', summary ? summary.income.display : '0đ'),
-        flow('out', 'up', 'Tiền ra', summary ? summary.expense.display : '0đ')),
+        flow('out', 'up', 'Tiền ra', summary ? summary.expense.display : '0đ'),
+        summary && summary.saved && summary.saved.amount > 0 ? flow('save', 'piggy', 'Để dành', summary.saved.display) : null),
       net < 0 ? h('span', { class: 'hero-note' }, icon('alert'), 'Thử giảm bớt vài khoản nhỏ nhé') : null,
       goal ? h('div', { class: 'goal' },
         h('div', { class: 'goal-head' }, h('span', null, goal.achieved ? '🎉 Đã đạt mục tiêu để dành' : '🎯 Mục tiêu để dành'),
           h('span', { class: 'num' }, `${goal.saved.display} / ${goal.target.display}`)),
-        h('div', { class: 'track', 'aria-hidden': 'true' }, h('div', { class: 'fill', style: `width:${goal.progress}%` }))) : null);
+        h('div', { class: 'track', 'aria-hidden': 'true' }, h('div', { class: 'fill', style: `width:${goal.progress}%` })),
+        goal.estimated ? h('p', { class: 'goal-note' }, 'Ước tính từ thu − chi. Ghi khoản để dành để theo dõi chính xác.') : null) : null,
+      h('div', { class: 'hero-actions' },
+        h('button', { type: 'button', class: 'hero-btn', onclick: startSaving }, icon('piggy'), 'Ghi khoản để dành'),
+        h('button', { type: 'button', class: 'hero-btn ghost', onclick: () => openSettings() },
+          icon('gear'), state.user && state.user.profile.monthlySavingGoal ? 'Sửa mục tiêu' : 'Đặt mục tiêu')));
 
     // 2. Tiền đi đâu
     let breakdown = null;
@@ -404,7 +414,74 @@
       !empty && cards.recommendations ? h('p', { class: 'tip' }, icon('bulb'), h('span', null, cards.recommendations.items[0])) : null,
       more.length ? h('details', { class: 'more' }, h('summary', null, 'Xem thêm phân tích'), h('div', { class: 'more-body' }, more)) : null);
 
-    el.report.replaceChildren(hero, assistant, breakdown || '');
+    el.report.replaceChildren(...(state.settingsOpen ? [renderSettings()] : []), hero, assistant, breakdown || '');
+  }
+
+  // ---------- Để dành & cài đặt ----------
+  /** Chọn sẵn nhóm "Để dành" rồi đưa con trỏ vào ô ghi nhanh. */
+  function startSaving() {
+    state.chip = 'SAVING';
+    renderChips();
+    el.quickText.placeholder = 'Vd: bỏ heo 500k, gửi tiết kiệm 2tr';
+    el.quickText.focus();
+    el.composer.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  }
+
+  function openSettings() {
+    state.settingsOpen = true;
+    renderReport();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderSettings() {
+    const p = state.user.profile;
+    const name = h('input', { value: state.user.name || '', maxlength: '100', placeholder: 'Vd: An' });
+    const money = (v) => (v ? fmtVnd(v).replace('đ', '') : '');
+    const income = h('input', { inputmode: 'numeric', value: money(p.monthlyIncome), placeholder: 'Bỏ trống nếu không muốn khai' });
+    const goal = h('input', { inputmode: 'numeric', value: money(p.monthlySavingGoal), placeholder: 'Vd: 2tr' });
+    let persona = p.persona;
+    const picker = h('div', { class: 'persona-picker', role: 'group', 'aria-label': 'Bạn là' });
+    const drawPicker = () => picker.replaceChildren(...Object.entries(PERSONA_ICON).map(([value, [cat, text]]) =>
+      h('button', { type: 'button', class: 'persona-option', 'aria-pressed': String(persona === value),
+        onclick: () => { persona = value; drawPicker(); } }, catIcon(cat), text)));
+    drawPicker();
+    const err = h('p', { class: 'form-error', role: 'alert', hidden: true });
+    const fail = (m) => { err.hidden = false; err.textContent = m; };
+    const close = () => { state.settingsOpen = false; renderReport(); };
+
+    const form = h('form', {
+      class: 'edit-form settings-form',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        const body = { name: name.value.trim() || null, persona };
+        for (const [key, input] of [['monthlyIncome', income], ['monthlySavingGoal', goal]]) {
+          if (!input.value.trim()) { body[key] = null; continue; }
+          const v = parseLimit(input.value);
+          if (!v) return fail('Số tiền chưa đúng. Ví dụ: 8.000.000 hoặc 8tr');
+          body[key] = v;
+        }
+        try {
+          state.user = await api('PATCH', userPath('/profile'), body);
+          el.whoami.textContent = `${state.user.name || 'Bạn'} · ${PERSONA[state.user.profile.persona] || state.user.profile.persona}`;
+          state.settingsOpen = false;
+          await refresh();
+        } catch (e2) { fail(e2.message); }
+      },
+    },
+      h('div', { class: 'field full' }, 'Tên gọi', name),
+      h('div', { class: 'field full' }, 'Bạn là', picker),
+      h('label', { class: 'field' }, 'Thu nhập mỗi tháng', income),
+      h('label', { class: 'field' }, 'Mục tiêu để dành mỗi tháng', goal),
+      err,
+      h('div', { class: 'form-actions' },
+        h('button', { type: 'submit', class: 'btn' }, 'Lưu'),
+        h('button', { type: 'button', class: 'btn secondary', onclick: close }, 'Hủy')));
+    setTimeout(() => goal.focus());
+    return h('section', { class: 'card', 'aria-labelledby': 'settingsTitle' },
+      h('div', { class: 'card-head' }, h('h2', { id: 'settingsTitle' }, 'Cài đặt của bạn')),
+      h('p', { class: 'hint', style: 'text-align:left;margin:0 0 4px' },
+        'Bỏ trống mục tiêu nếu chưa muốn đặt. Tiến độ tính theo các khoản bạn ghi vào nhóm "Để dành".'),
+      form);
   }
 
   // ---------- Ghi nhanh ----------
@@ -560,7 +637,7 @@
     el.transactions.replaceChildren(...state.txs.map((t) => {
       const ed = state.editing;
       if (ed && ed.kind === 'tx' && ed.key === t.id) return txForm(t);
-      const title = t.description || '(không ghi chú)';
+      const title = t.description || LABEL[t.category] || '(không ghi chú)';
       const shownCat = t.category === 'UNCATEGORIZED' && t.suggestedCategory ? t.suggestedCategory : t.category;
       // Cả dòng là một nút: bấm để sửa (xóa nằm trong form sửa)
       const row = h('button', { type: 'button', class: 'row row-btn', 'aria-label': `Sửa ${title}`, onclick: () => edit('tx', t.id) },
@@ -646,6 +723,7 @@
   $('nextMonth').addEventListener('click', () => changeMonth(1));
   $('addBudget').addEventListener('click', () => edit('budget-new', null));
   $('switchUser').addEventListener('click', () => signOut());
+  $('settingsBtn').addEventListener('click', () => (state.settingsOpen ? (state.settingsOpen = false, renderReport()) : openSettings()));
   function changeMonth(delta) {
     state.month = shiftMonth(state.month, delta);
     state.editing = null;

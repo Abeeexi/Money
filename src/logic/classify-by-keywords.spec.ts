@@ -21,6 +21,11 @@ describe('classifyByDescription', () => {
     ['Đơn hàng Shopee', 'SHOPPING'],
     ['Chuyển khoản lương T10', 'SALARY'], // SALARY phải thắng TRANSFER
     ['CK cho mẹ', 'TRANSFER'],
+    // Để dành
+    ['Bỏ heo', 'SAVING'],
+    ['Gửi tiết kiệm tháng 12', 'SAVING'],
+    ['Để dành mua laptop', 'SAVING'],
+    ['Combo tiết kiệm Shopee', 'SHOPPING'], // "tiết kiệm" đứng một mình không phải để dành
     // Món ăn bổ sung
     ['ăn hủ tiếu', 'FOOD'],
     ['Hủ tíu Nam Vang', 'FOOD'],

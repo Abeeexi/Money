@@ -5,7 +5,7 @@ import { Category } from '../data/transaction.types';
 import { isValidLimit } from './money.util';
 
 /** Không cho đặt ngân sách cho thu nhập hoặc nhóm chưa phân loại. */
-const NON_BUDGETABLE: Category[] = ['SALARY', 'UNCATEGORIZED'];
+const NON_BUDGETABLE: Category[] = ['SALARY', 'SAVING', 'UNCATEGORIZED'];
 
 export class BudgetValidationError extends Error {}
 

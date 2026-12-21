@@ -73,6 +73,7 @@ Server chạy ở `http://localhost:3000/api`. Mọi số tiền trả về là 
 | POST   | `/api/auth/login` | `{ email, password }` | `{ token, user }` |
 | GET    | `/api/auth/me` | | user + profile của người đang đăng nhập |
 | GET    | `/api/users/:userId` | | user + profile |
+| PATCH  | `/api/users/:userId/profile` | `{ name?, persona?, monthlyIncome?, monthlySavingGoal? }` (null = xóa) | user + profile |
 | POST   | `/api/users/:userId/transactions` | `{ transactions: [...] }` (tối đa 1000) | 201 `{ received, saved, skippedDuplicates, rejected }` |
 | GET    | `/api/users/:userId/transactions?month=YYYY-MM` | | `{ transactions: [...] }` mới nhất trước |
 | POST   | `/api/users/:userId/transactions/quick` | `{ text: "45k cơm tấm hôm qua", category? }` | 201 giao dịch + ngân sách nhóm đó + `reply` |
@@ -194,3 +195,15 @@ sau đó `npm run start:prod` (= `prisma migrate deploy` rồi bật server).
 4. Mở link `https://so-tien-xxxx.onrender.com` trên bất kỳ máy / điện thoại nào, tạo tài khoản.
 
 Lưu ý gói miễn phí của Render: không có ai truy cập 15 phút thì server ngủ, lần mở sau chờ ~1 phút.
+
+## Mục tiêu để dành (feature 10)
+
+- Nhóm mới **SAVING ("Để dành")**: ghi nhanh "bỏ heo 500k", "gửi tiết kiệm 2tr" hoặc chọn nút "Để dành".
+  Khoản này **không tính vào chi tiêu** (không vào tổng chi, "tiền đi đâu", ngân sách), nhưng trừ vào tiền còn lại:
+  `net = thu − chi − để dành`. Không đặt ngân sách cho nhóm này được.
+- Tiến độ mục tiêu (`src/logic/saving.ts`): có ghi khoản để dành → tổng các khoản đó; chưa ghi nhưng tháng đã có
+  tiền vào → ước tính = tiền vào − chi (`estimated: true`); chưa có gì → 0đ. Không ước tính từ thu nhập khai trong
+  hồ sơ (đầu tháng sẽ báo nhầm "đã đạt").
+- Trợ lý chỉ nhắc mục tiêu khi đã có số liệu.
+- Sửa mục tiêu / thu nhập / tên / kiểu người dùng bất cứ lúc nào: `PATCH /api/users/:userId/profile`,
+  nút Cài đặt trên web và app.

@@ -11,6 +11,7 @@ export function studentContext(overrides: Partial<InsightContext> = {}): Insight
       month: '2026-11',
       totalIncome: 5_000_000,
       totalExpense: 4_300_000,
+      totalSaved: 0,
       net: 700_000,
       expenseByCategory: { FOOD: 2_100_000, TRANSPORT: 850_000, HOUSING: 1_200_000, UNCATEGORIZED: 150_000 },
       transactionCount: 20,

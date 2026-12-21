@@ -15,6 +15,11 @@ interface KeywordRule {
 
 export const KEYWORD_RULES: KeywordRule[] = [
   { category: 'SALARY', keywords: ['luong', 'salary', 'thuong tet', 'payroll'] },
+  // Để dành: không dùng "tiet kiem" đứng một mình ("combo tiết kiệm" là đi mua sắm)
+  {
+    category: 'SAVING',
+    keywords: ['bo heo', 'nuoi heo', 'de danh', 'gui tiet kiem', 'chuyen tiet kiem', 'tien tiet kiem', 'quy du phong', 'tich luy'],
+  },
   {
     category: 'FOOD',
     keywords: [
